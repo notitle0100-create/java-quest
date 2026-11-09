@@ -37,6 +37,4 @@ java -cp out kr.ac.kyonggi.javaquest.JavaQuestApp
 - 월드맵은 가로로 스크롤할 수 있습니다. 현재 시연에서 개념 카드와 정답 수집 스테이지를 플레이할 수 있습니다.
 - 내려오는 정답 게임은 ←/→ 방향키로 기룡이를 움직여 목표 코드 줄을 순서대로 받습니다.
 
-## 웹 UI 참고 시연
-
-웹 UI는 화면 구성 참고용입니다. [web-prototype](web-prototype/README.md)의 `index.html`을 브라우저에서 열 수 있으며, 제출용 UI는 위의 Swing 앱입니다.
+웹 시연물은 개인 로컬 사본으로만 보관하며 이 저장소에는 포함하지 않습니다.
