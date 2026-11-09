@@ -33,8 +33,15 @@ import javax.swing.plaf.basic.BasicButtonUI;
 final class JourneyMapPanel extends JPanel {
     private static final int WORLD_WIDTH = 1840;
     private static final int WORLD_HEIGHT = 520;
+    private static final boolean BETA_PREVIEW_MODE = true;
     private static final int[] NODE_X = {248, 680, 1120, 1570};
     private static final int[] NODE_Y = {355, 205, 340, 205};
+    private static final String[] WORLD_TITLES = {
+        "배열과 반복으로 데이터 다루기",
+        "클래스·객체·메소드와 검색",
+        "여러 클래스의 역할 분담과 객체 간 연관관계",
+        "상속·다형성·인터페이스"
+    };
     private static final String[] TITLES = {"개념 카드", "오류 수정", "정답 수집", "코딩 보스"};
     private static final String[] SUBTITLES = {"용어 짝 맞추기", "코드 고치기", "기룡이를 좌우로 이동", "조건을 만족하는 코드"};
     private static final String[] ICONS = {"1", "2", "3", "4"};
@@ -42,15 +49,15 @@ final class JourneyMapPanel extends JPanel {
         new PlanetTheme("지구", PlanetKind.EARTH, new Color(244, 250, 255), new Color(232, 246, 255),
                 new Color(215, 230, 249), new Color(155, 220, 151), new Color(98, 185, 128),
                 new Color(115, 210, 225), new Color(188, 151, 103), new Color(255, 231, 165)),
-        new PlanetTheme("달", PlanetKind.MOON, new Color(20, 26, 48), new Color(48, 57, 83),
-                new Color(97, 105, 132), new Color(125, 130, 151), new Color(68, 74, 98),
-                null, new Color(181, 165, 245), new Color(224, 231, 246)),
-        new PlanetTheme("토성", PlanetKind.SATURN, new Color(255, 240, 218), new Color(255, 211, 167),
-                new Color(238, 197, 151), new Color(225, 170, 113), new Color(164, 101, 73),
-                new Color(226, 181, 105), new Color(169, 112, 66), new Color(255, 229, 166)),
-        new PlanetTheme("태양", PlanetKind.SUN, new Color(255, 225, 145), new Color(250, 151, 111),
-                new Color(255, 180, 94), new Color(229, 115, 64), new Color(164, 59, 61),
-                null, new Color(255, 198, 68), new Color(255, 243, 148))
+        new PlanetTheme("달", PlanetKind.MOON, new Color(13, 18, 35), new Color(34, 41, 63),
+                new Color(79, 87, 109), new Color(91, 99, 119), new Color(43, 49, 69),
+                null, new Color(163, 146, 231), new Color(78, 143, 202)),
+        new PlanetTheme("토성", PlanetKind.SATURN, new Color(15, 18, 39), new Color(48, 32, 62),
+                new Color(103, 75, 112), new Color(88, 66, 91), new Color(31, 28, 47),
+                null, new Color(212, 158, 91), new Color(226, 180, 115)),
+        new PlanetTheme("태양", PlanetKind.SUN, new Color(10, 10, 24), new Color(48, 15, 34),
+                new Color(111, 38, 48), new Color(93, 30, 40), new Color(30, 13, 28),
+                null, new Color(255, 116, 55), new Color(255, 174, 75))
     };
 
     private final LearningService service;
@@ -103,7 +110,7 @@ final class JourneyMapPanel extends JPanel {
         eyebrow.setFont(eyebrow.getFont().deriveFont(Font.BOLD, 10f));
         titleBlock.add(eyebrow);
         titleBlock.add(javax.swing.Box.createVerticalStrut(4));
-        worldTitle.setFont(worldTitle.getFont().deriveFont(Font.BOLD, 27f));
+        worldTitle.setFont(worldTitle.getFont().deriveFont(Font.BOLD, 24f));
         titleBlock.add(worldTitle);
         titleBlock.add(javax.swing.Box.createVerticalStrut(2));
         titleBlock.add(worldSubtitle);
@@ -158,40 +165,53 @@ final class JourneyMapPanel extends JPanel {
         getInputMap(WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke("UP"), "previousStage");
         getInputMap(WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke("ENTER"), "openStage");
         getActionMap().put("nextStage", new AbstractAction() {
-            @Override public void actionPerformed(ActionEvent event) { selectStage(selectedStage + 1); }
+            @Override public void actionPerformed(ActionEvent event) { moveSelection(1); }
         });
         getActionMap().put("previousStage", new AbstractAction() {
-            @Override public void actionPerformed(ActionEvent event) { selectStage(selectedStage - 1); }
+            @Override public void actionPerformed(ActionEvent event) { moveSelection(-1); }
         });
         getActionMap().put("openStage", new AbstractAction() {
-            @Override public void actionPerformed(ActionEvent event) { openStage.accept(selectedWorld, selectedStage); }
+            @Override public void actionPerformed(ActionEvent event) {
+                if (isStageUnlocked(selectedWorld, selectedStage)) {
+                    openStage.accept(selectedWorld, selectedStage);
+                }
+            }
         });
     }
 
     private void selectWorld(int worldNumber) {
-        selectedWorld = Math.max(1, Math.min(PLANETS.length, worldNumber));
-        selectedStage = 1;
+        selectWorld(worldNumber, 1);
+    }
+
+    private void selectWorld(int worldNumber, int stageNumber) {
+        int targetWorld = Math.max(1, Math.min(PLANETS.length, worldNumber));
+        int targetStage = Math.max(1, Math.min(4, stageNumber));
+        if (!isStageUnlocked(targetWorld, targetStage)) return;
+        selectedWorld = targetWorld;
+        selectedStage = targetStage;
         world.setPlanet(PLANETS[selectedWorld - 1]);
         world.animateToSelection();
         world.repaint();
         updateWorldHeader();
         updateProgress();
         updateWorldButtons();
-        animateScroll(0);
+        scrollToStage(selectedStage);
         worldChanged.accept(selectedWorld);
     }
 
     private void updateWorldHeader() {
         PlanetTheme planet = PLANETS[selectedWorld - 1];
-        Chapter chapter = currentChapter();
-        worldTitle.setText("기룡이와 떠나는 " + planet.name + " 월드");
-        worldSubtitle.setText("WORLD %02d · %s  |  네 개의 스테이지를 클리어해 보세요."
-                .formatted(selectedWorld, chapter.title()));
+        worldTitle.setText(WORLD_TITLES[selectedWorld - 1]);
+        worldSubtitle.setText("WORLD %02d · %s  |  %s"
+                .formatted(selectedWorld, planet.name, BETA_PREVIEW_MODE
+                        ? "베타 미리보기 · 전체 월드 탐색 가능" : "스테이지를 순서대로 해금하세요."));
     }
 
     private void updateWorldButtons() {
         for (JButton button : worldButtons) {
             boolean selected = button.getName().equals("world-" + selectedWorld);
+            int worldNumber = Integer.parseInt(button.getName().substring("world-".length()));
+            button.setEnabled(isWorldUnlocked(worldNumber));
             button.setForeground(selected ? Theme.PURPLE_DARK : new Color(105, 117, 139));
             button.setBackground(selected ? new Color(241, 239, 255) : Color.WHITE);
             button.setBorder(BorderFactory.createCompoundBorder(
@@ -201,12 +221,56 @@ final class JourneyMapPanel extends JPanel {
     }
 
     private void selectStage(int number) {
-        selectedStage = Math.max(1, Math.min(4, number));
+        int targetStage = Math.max(1, Math.min(4, number));
+        if (!isStageUnlocked(selectedWorld, targetStage)) return;
+        selectedStage = targetStage;
         world.animateToSelection();
         world.repaint();
-        int target = Math.max(0, NODE_X[selectedStage - 1] - mapScroll.getViewport().getWidth() / 2);
+        scrollToStage(selectedStage);
+    }
+
+    private void moveSelection(int direction) {
+        int currentIndex = (selectedWorld - 1) * 4 + selectedStage - 1;
+        int nextIndex = currentIndex + direction;
+        int lastIndex = PLANETS.length * 4 - 1;
+        if (nextIndex < 0 || nextIndex > lastIndex) return;
+
+        int targetWorld = nextIndex / 4 + 1;
+        int targetStage = nextIndex % 4 + 1;
+        if (!isStageUnlocked(targetWorld, targetStage)) return;
+        if (targetWorld == selectedWorld) {
+            selectStage(targetStage);
+        } else {
+            selectWorld(targetWorld, targetStage);
+        }
+    }
+
+    private void scrollToStage(int stageNumber) {
+        int target = Math.max(0, NODE_X[stageNumber - 1] - mapScroll.getViewport().getWidth() / 2);
         target = Math.min(target, Math.max(0, WORLD_WIDTH - mapScroll.getViewport().getWidth()));
         animateScroll(target);
+    }
+
+    private boolean isWorldUnlocked(int worldNumber) {
+        if (BETA_PREVIEW_MODE || worldNumber <= 1) return true;
+        if (worldNumber > service.chapters().size()) return false;
+        Chapter previousWorld = service.chapters().get(worldNumber - 2);
+        for (Mission mission : previousWorld.missions()) {
+            if (service.stars(mission) <= 0) return false;
+        }
+        return true;
+    }
+
+    private boolean isStageUnlocked(int worldNumber, int stageNumber) {
+        if (BETA_PREVIEW_MODE) return true;
+        if (worldNumber < 1 || worldNumber > PLANETS.length || stageNumber < 1 || stageNumber > 4) return false;
+        if (!isWorldUnlocked(worldNumber)) return false;
+        if (stageNumber == 1) return true;
+        Chapter chapter = service.chapters().get(worldNumber - 1);
+        for (int previousStage = 1; previousStage < stageNumber; previousStage++) {
+            if (service.stars(chapter.missions().get(previousStage - 1)) <= 0) return false;
+        }
+        return true;
     }
 
     private void animateScroll(int targetX) {
@@ -267,6 +331,7 @@ final class JourneyMapPanel extends JPanel {
                 StageNode node = new StageNode(stage);
                 final int number = stage;
                 node.addActionListener(event -> {
+                    if (!isStageUnlocked(selectedWorld, number)) return;
                     selectStage(number);
                     openStage.accept(selectedWorld, number);
                 });
@@ -358,12 +423,17 @@ final class JourneyMapPanel extends JPanel {
             paintTrail(g);
             paintLandscape(g);
             if (planet.kind == PlanetKind.EARTH) paintEarthAdventureDetails(g);
-            g.setColor(planet.kind == PlanetKind.MOON
+            boolean darkWorld = planet.kind == PlanetKind.MOON || planet.kind == PlanetKind.SATURN
+                    || planet.kind == PlanetKind.SUN;
+            g.setColor(darkWorld
                     ? new Color(37, 43, 66, 220) : new Color(255, 255, 255, 225));
             g.fillRoundRect(660, WORLD_HEIGHT - 43, 520, 27, 13, 13);
-            g.setColor(planet.kind == PlanetKind.MOON ? new Color(231, 234, 247) : new Color(82, 98, 124));
+            g.setColor(darkWorld ? new Color(236, 224, 247) : new Color(82, 98, 124));
             g.setFont(new Font("Malgun Gothic", Font.BOLD, 10));
-            g.drawString("스테이지 선택    ←  →    선택 후 입장    ENTER", 805, WORLD_HEIGHT - 25);
+            String controls = BETA_PREVIEW_MODE
+                    ? "베타 미리보기    ←  →  스테이지·월드 이동    ENTER 입장"
+                    : "←  →  스테이지 이동    월드 경계에서 이동    ENTER 입장";
+            g.drawString(controls, 805, WORLD_HEIGHT - 25);
             g.dispose();
         }
 
@@ -378,29 +448,121 @@ final class JourneyMapPanel extends JPanel {
                 }
                 case MOON -> {
                     paintStars(g);
-                    paintOrb(g, 1120, 40, 112, planet.orb, new Color(185, 198, 234, 45));
-                    g.setColor(new Color(180, 186, 203, 115));
-                    g.fillOval(1143, 69, 24, 17);
-                    g.fillOval(1190, 93, 15, 11);
-                    g.fillOval(1163, 119, 18, 12);
-                    drawMountain(g, 80, 130, 410, 290, planet.mountain);
-                    drawMountain(g, 670, 110, 510, 315, blend(planet.mountain, Color.WHITE, .08f));
-                    drawMountain(g, 1330, 136, 400, 278, blend(planet.mountain, Color.BLACK, .12f));
+                    paintEarthInSky(g, 1125, 42, 88);
+                    paintMoonHorizon(g);
                 }
                 case SATURN -> {
-                    drawSaturn(g);
-                    drawMountain(g, 80, 126, 410, 292, planet.mountain);
-                    drawMountain(g, 670, 106, 510, 315, blend(planet.mountain, Color.WHITE, .12f));
-                    drawMountain(g, 1330, 132, 400, 280, blend(planet.mountain, Color.BLACK, .08f));
-                    paintClouds(g, new Color(255, 255, 255, 100));
+                    paintStars(g);
+                    paintSaturnHorizon(g);
                 }
                 case SUN -> {
-                    drawSun(g);
-                    drawMountain(g, 80, 145, 410, 275, planet.mountain);
-                    drawMountain(g, 670, 118, 510, 305, blend(planet.mountain, Color.WHITE, .1f));
-                    drawMountain(g, 1330, 145, 400, 268, blend(planet.mountain, Color.BLACK, .08f));
+                    paintSolarHorizon(g);
                 }
             }
+        }
+
+        private void paintMoonHorizon(Graphics2D g) {
+            GeneralPath farPlain = new GeneralPath();
+            farPlain.moveTo(0, 320);
+            farPlain.curveTo(270, 312, 470, 322, 720, 316);
+            farPlain.curveTo(1010, 308, 1220, 320, 1480, 313);
+            farPlain.curveTo(1640, 309, 1750, 316, 1840, 310);
+            farPlain.lineTo(1840, 382);
+            farPlain.lineTo(0, 382);
+            farPlain.closePath();
+            g.setColor(new Color(83, 91, 112, 145));
+            g.fill(farPlain);
+
+            GeneralPath horizonLine = new GeneralPath();
+            horizonLine.moveTo(0, 320);
+            horizonLine.curveTo(270, 312, 470, 322, 720, 316);
+            horizonLine.curveTo(1010, 308, 1220, 320, 1480, 313);
+            horizonLine.curveTo(1640, 309, 1750, 316, 1840, 310);
+            g.setColor(new Color(198, 207, 225, 55));
+            g.setStroke(new BasicStroke(2));
+            g.draw(horizonLine);
+        }
+
+        private void paintSaturnHorizon(Graphics2D g) {
+            paintRingSystem(g, false);
+            paintSaturnPlanet(g, 860, 80, 260);
+            paintRingSystem(g, true);
+            g.setColor(new Color(247, 215, 175, 135));
+            for (int[] dust : new int[][]{{325, 139, 3}, {515, 266, 2}, {1240, 128, 3},
+                {1192, 285, 2}, {405, 318, 2}, {1105, 65, 2}}) {
+                g.fillOval(dust[0], dust[1], dust[2], dust[2]);
+            }
+        }
+
+        private void paintRingSystem(Graphics2D g, boolean frontArc) {
+            java.awt.geom.AffineTransform before = g.getTransform();
+            int centerX = 990;
+            int centerY = 210;
+            g.rotate(-.115, centerX, centerY);
+            if (!frontArc) {
+                g.setColor(new Color(79, 59, 98, 115));
+                g.setStroke(new BasicStroke(56, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                g.drawOval(140, 40, 1700, 340);
+                g.setColor(new Color(157, 111, 94, 155));
+                g.setStroke(new BasicStroke(30, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                g.drawOval(140, 40, 1700, 340);
+                g.setColor(new Color(246, 207, 154, 220));
+                g.setStroke(new BasicStroke(5));
+                g.drawOval(140, 40, 1700, 340);
+                g.setColor(new Color(103, 80, 120, 170));
+                g.setStroke(new BasicStroke(14));
+                g.drawOval(218, 69, 1544, 282);
+                g.setColor(new Color(222, 181, 135, 125));
+                g.setStroke(new BasicStroke(4));
+                g.drawOval(270, 96, 1440, 228);
+            } else {
+                g.setColor(new Color(232, 180, 126, 225));
+                g.setStroke(new BasicStroke(23, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                g.drawArc(140, 40, 1700, 340, 180, 180);
+                g.setColor(new Color(255, 228, 184, 240));
+                g.setStroke(new BasicStroke(4));
+                g.drawArc(140, 40, 1700, 340, 180, 180);
+            }
+            g.setTransform(before);
+        }
+
+        private void paintSaturnPlanet(Graphics2D g, int x, int y, int size) {
+            java.awt.geom.Ellipse2D.Double disk = new java.awt.geom.Ellipse2D.Double(x, y, size, size);
+            java.awt.Shape previousClip = g.getClip();
+            g.setClip(disk);
+            g.setPaint(new java.awt.GradientPaint(x, y, new Color(246, 211, 158),
+                    x + size, y + size, new Color(139, 91, 82)));
+            g.fill(disk);
+            for (int band = 0; band < 9; band++) {
+                int bandY = y + 35 + band * 31;
+                int alpha = band % 2 == 0 ? 78 : 42;
+                g.setColor(new Color(band % 3 == 0 ? 105 : 255,
+                        band % 3 == 0 ? 72 : 226, band % 3 == 0 ? 82 : 176, alpha));
+                g.fillOval(x - 22, bandY, size + 44, 17 + band % 3 * 5);
+            }
+            g.setColor(new Color(115, 70, 74, 145));
+            g.fillOval(x + 86, y + 142, 67, 24);
+            g.setColor(new Color(255, 237, 202, 100));
+            g.fillOval(x + 66, y + 41, 95, 19);
+            g.setClip(previousClip);
+            g.setColor(new Color(255, 231, 185, 120));
+            g.setStroke(new BasicStroke(2));
+            g.draw(disk);
+            g.setColor(new Color(21, 20, 40, 55));
+            g.fillArc(x, y, size, size, 255, 175);
+        }
+
+        private void paintEarthInSky(Graphics2D g, int x, int y, int size) {
+            paintOrb(g, x, y, size, planet.orb, new Color(101, 158, 231, 48));
+            g.setColor(new Color(98, 157, 111, 195));
+            g.fillOval(x + 16, y + 24, 25, 14);
+            g.fillOval(x + 47, y + 45, 20, 13);
+            g.fillOval(x + 58, y + 17, 13, 10);
+            g.setColor(new Color(243, 249, 255, 205));
+            g.fillOval(x + 19, y + 17, 24, 7);
+            g.fillOval(x + 46, y + 61, 19, 6);
+            g.setColor(new Color(17, 30, 53, 80));
+            g.fillArc(x + 1, y + 1, size - 2, size - 2, 250, 175);
         }
 
         private void paintEarthAdventureDetails(Graphics2D g) {
@@ -498,22 +660,78 @@ final class JourneyMapPanel extends JPanel {
             g.fillOval(centerX + 8, centerY + 7, 12, 8);
         }
 
-        private void drawSun(Graphics2D g) {
-            int centerX = 1135;
-            int centerY = 95;
-            g.setColor(new Color(255, 198, 68, 75));
-            g.setStroke(new BasicStroke(14, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-            for (int angle = 0; angle < 360; angle += 30) {
+        private void paintSolarHorizon(Graphics2D g) {
+            int centerX = 1000;
+            int centerY = 200;
+            float radius = 525f;
+            g.setPaint(new java.awt.RadialGradientPaint(centerX, centerY, radius,
+                    new float[]{0f, .38f, .76f, 1f},
+                    new Color[]{new Color(255, 77, 29, 75), new Color(238, 44, 38, 42),
+                        new Color(144, 24, 55, 20), new Color(90, 12, 40, 0)}));
+            g.fillOval(centerX - (int) radius, centerY - (int) radius,
+                    (int) radius * 2, (int) radius * 2);
+            paintSolarFlares(g, centerX, centerY, 202);
+            paintSolarDisk(g, centerX - 200, centerY - 200, 400);
+            paintEmbers(g);
+        }
+
+        private void paintSolarFlares(Graphics2D g, int centerX, int centerY, int innerRadius) {
+            for (int angle = 0; angle < 360; angle += 12) {
                 double radians = Math.toRadians(angle);
-                int innerX = centerX + (int) (67 * Math.cos(radians));
-                int innerY = centerY + (int) (67 * Math.sin(radians));
-                int outerX = centerX + (int) (91 * Math.cos(radians));
-                int outerY = centerY + (int) (91 * Math.sin(radians));
-                g.drawLine(innerX, innerY, outerX, outerY);
+                int outerRadius = innerRadius + 45 + (angle * 17 % 88);
+                int x1 = centerX + (int) (innerRadius * Math.cos(radians));
+                int y1 = centerY + (int) (innerRadius * Math.sin(radians));
+                int x2 = centerX + (int) (outerRadius * Math.cos(radians));
+                int y2 = centerY + (int) (outerRadius * Math.sin(radians));
+                g.setColor(angle % 24 == 0 ? new Color(255, 103, 49, 116)
+                        : new Color(255, 177, 75, 70));
+                g.setStroke(new BasicStroke(angle % 24 == 0 ? 5 : 2,
+                        BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                g.drawLine(x1, y1, x2, y2);
             }
-            paintOrb(g, centerX - 54, centerY - 54, 108, planet.orb, new Color(255, 230, 132, 70));
-            g.setColor(new Color(255, 255, 255, 95));
-            g.fillOval(centerX - 31, centerY - 32, 23, 12);
+        }
+
+        private void paintSolarDisk(Graphics2D g, int x, int y, int size) {
+            java.awt.geom.Ellipse2D.Double disk = new java.awt.geom.Ellipse2D.Double(x, y, size, size);
+            java.awt.Shape previousClip = g.getClip();
+            g.setClip(disk);
+            g.setPaint(new java.awt.RadialGradientPaint(x + size * .39f, y + size * .34f, size * .82f,
+                    new float[]{0f, .42f, .78f, 1f},
+                    new Color[]{new Color(255, 239, 157), new Color(255, 173, 67),
+                        new Color(245, 83, 41), new Color(172, 34, 49)}));
+            g.fill(disk);
+            for (int swirl = 0; swirl < 7; swirl++) {
+                int startX = x + 18 + swirl * 23;
+                int startY = y + 45 + swirl * 43;
+                GeneralPath plasmaFlow = new GeneralPath();
+                plasmaFlow.moveTo(startX, startY);
+                plasmaFlow.curveTo(startX + 100, startY - 50, startX + 133, startY + 45, startX + 202, startY + 12);
+                plasmaFlow.curveTo(startX + 257, startY - 15, startX + 299, startY + 46, x + size + 25, startY - 8);
+                g.setColor(swirl % 2 == 0 ? new Color(255, 234, 141, 44)
+                        : new Color(149, 30, 44, 46));
+                g.setStroke(new BasicStroke(9 + swirl % 3 * 4, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                g.draw(plasmaFlow);
+            }
+            g.setColor(new Color(128, 28, 43, 125));
+            g.fillOval(x + 90, y + 127, 57, 30);
+            g.fillOval(x + 274, y + 252, 39, 22);
+            g.setColor(new Color(255, 244, 174, 155));
+            g.fillOval(x + 124, y + 78, 78, 17);
+            g.fillOval(x + 241, y + 180, 93, 13);
+            g.setClip(previousClip);
+            g.setColor(new Color(255, 187, 91, 225));
+            g.setStroke(new BasicStroke(4));
+            g.draw(disk);
+        }
+
+        private void paintEmbers(Graphics2D g) {
+            for (int[] ember : new int[][]{
+                {115, 180, 4}, {330, 78, 3}, {520, 261, 3}, {1270, 96, 4}, {1188, 290, 3},
+                {410, 315, 3}, {82, 320, 2}, {1040, 51, 3}, {1232, 218, 2}
+            }) {
+                g.setColor(new Color(255, 147, 73, 196));
+                g.fillOval(ember[0], ember[1], ember[2], ember[2]);
+            }
         }
 
         private void drawMountain(Graphics2D g, int x, int y, int width, int height, Color color) {
@@ -540,11 +758,27 @@ final class JourneyMapPanel extends JPanel {
             g.setColor(withAlpha(planet.path, 145));
             g.draw(path);
             g.setStroke(new BasicStroke(7, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND, 10, new float[]{2, 3}, 0));
-            g.setColor(planet.kind == PlanetKind.MOON ? new Color(235, 231, 255, 220) : new Color(255, 255, 255, 225));
+            Color trailHighlight = planet.kind == PlanetKind.MOON ? new Color(235, 231, 255, 220)
+                    : planet.kind == PlanetKind.SATURN ? new Color(255, 228, 177, 225)
+                    : planet.kind == PlanetKind.SUN ? new Color(255, 218, 157, 235)
+                    : new Color(255, 255, 255, 225);
+            g.setColor(trailHighlight);
             g.draw(path);
         }
 
         private void paintLandscape(Graphics2D g) {
+            if (planet.kind == PlanetKind.MOON) {
+                paintMoonSurface(g);
+                return;
+            }
+            if (planet.kind == PlanetKind.SATURN) {
+                paintSaturnCloudDeck(g);
+                return;
+            }
+            if (planet.kind == PlanetKind.SUN) {
+                paintSolarSurface(g);
+                return;
+            }
             GeneralPath hill = new GeneralPath();
             hill.moveTo(0, 366);
             hill.curveTo(340, 275, 480, 441, 825, 366);
@@ -568,6 +802,153 @@ final class JourneyMapPanel extends JPanel {
                 river.lineTo(0, 520);
                 river.closePath();
                 g.fill(river);
+            }
+        }
+
+        private void paintMoonSurface(Graphics2D g) {
+            GeneralPath plain = new GeneralPath();
+            plain.moveTo(0, 350);
+            plain.curveTo(270, 340, 470, 357, 720, 349);
+            plain.curveTo(1010, 339, 1230, 355, 1480, 347);
+            plain.curveTo(1630, 342, 1750, 351, 1840, 343);
+            plain.lineTo(1840, WORLD_HEIGHT);
+            plain.lineTo(0, WORLD_HEIGHT);
+            plain.closePath();
+            g.setPaint(new java.awt.GradientPaint(0, 348, planet.groundTop, 0, WORLD_HEIGHT, planet.groundBottom));
+            g.fill(plain);
+
+            g.setColor(new Color(200, 207, 224, 38));
+            g.setStroke(new BasicStroke(2));
+            g.drawLine(0, 363, WORLD_WIDTH, 353);
+            paintMoonCrater(g, 100, 438, 112, 27);
+            paintMoonCrater(g, 490, 405, 78, 19);
+            paintMoonCrater(g, 900, 429, 128, 31);
+            paintMoonCrater(g, 1375, 409, 91, 22);
+            paintMoonCrater(g, 1740, 458, 142, 34);
+            paintMoonRock(g, 397, 378, 25, 17);
+            paintMoonRock(g, 775, 368, 20, 14);
+            paintMoonRock(g, 1260, 379, 29, 18);
+            paintMoonRock(g, 1605, 370, 23, 15);
+        }
+
+        private void paintMoonCrater(Graphics2D g, int centerX, int centerY, int width, int height) {
+            int x = centerX - width / 2;
+            int y = centerY - height / 2;
+            g.setColor(new Color(29, 35, 52, 100));
+            g.fillOval(x, y + 4, width, height);
+            g.setColor(new Color(205, 212, 229, 70));
+            g.setStroke(new BasicStroke(3));
+            g.drawArc(x, y, width, height, 15, 165);
+            g.setColor(new Color(47, 54, 73, 190));
+            g.fillOval(x + 6, y + 5, width - 12, Math.max(5, height - 9));
+            g.setColor(new Color(185, 193, 213, 45));
+            g.setStroke(new BasicStroke(2));
+            g.drawArc(x + 9, y + 7, width - 18, Math.max(4, height - 13), 10, 150);
+        }
+
+        private void paintMoonRock(Graphics2D g, int centerX, int baseY, int width, int height) {
+            g.setColor(new Color(25, 31, 48, 75));
+            g.fillOval(centerX - width / 2 - 4, baseY - 3, width + 8, 8);
+            GeneralPath rock = new GeneralPath();
+            rock.moveTo(centerX - width / 2, baseY);
+            rock.lineTo(centerX - width / 3, baseY - height * .65f);
+            rock.lineTo(centerX + width * .1f, baseY - height);
+            rock.lineTo(centerX + width / 2, baseY - height * .58f);
+            rock.lineTo(centerX + width / 2, baseY);
+            rock.closePath();
+            g.setColor(new Color(93, 101, 122));
+            g.fill(rock);
+            g.setColor(new Color(200, 207, 222, 85));
+            g.setStroke(new BasicStroke(2));
+            g.drawLine(centerX - width / 3, baseY - Math.round(height * .62f),
+                    centerX + width / 10, baseY - height + 2);
+        }
+
+        private void paintSaturnCloudDeck(Graphics2D g) {
+            GeneralPath cloudDeck = new GeneralPath();
+            cloudDeck.moveTo(0, 365);
+            cloudDeck.curveTo(260, 346, 485, 373, 750, 359);
+            cloudDeck.curveTo(1035, 345, 1265, 370, 1515, 356);
+            cloudDeck.curveTo(1640, 350, 1750, 363, 1840, 350);
+            cloudDeck.lineTo(1840, WORLD_HEIGHT);
+            cloudDeck.lineTo(0, WORLD_HEIGHT);
+            cloudDeck.closePath();
+            g.setPaint(new java.awt.GradientPaint(0, 355, new Color(91, 70, 98),
+                    0, WORLD_HEIGHT, new Color(29, 27, 45)));
+            g.fill(cloudDeck);
+
+            g.setColor(new Color(236, 181, 129, 52));
+            g.setStroke(new BasicStroke(3, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g.drawLine(0, 370, WORLD_WIDTH, 358);
+            for (int row = 0; row < 4; row++) {
+                int y = 394 + row * 42;
+                g.setColor(new Color(218, 166, 142, 24 + row * 3));
+                g.setStroke(new BasicStroke(7 - row, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                g.drawArc(-120 + row * 120, y, 930, 96, 12, 156);
+                g.drawArc(720 + row * 70, y - 18, 1110, 120, 198, 146);
+            }
+            paintSaturnStorm(g, 310, 452, 118, 38);
+            paintSaturnStorm(g, 985, 494, 156, 47);
+            paintSaturnStorm(g, 1580, 440, 107, 32);
+        }
+
+        private void paintSaturnStorm(Graphics2D g, int centerX, int centerY, int width, int height) {
+            g.setColor(new Color(23, 23, 41, 120));
+            g.fillOval(centerX - width / 2, centerY - height / 2 + 5, width, height);
+            g.setColor(new Color(209, 152, 122, 66));
+            g.setStroke(new BasicStroke(3));
+            g.drawArc(centerX - width / 2, centerY - height / 2, width, height, 14, 192);
+            g.setColor(new Color(113, 77, 103, 112));
+            g.fillOval(centerX - width / 3, centerY - height / 3, width * 2 / 3, height * 2 / 3);
+        }
+
+        private void paintSolarSurface(Graphics2D g) {
+            int[][] ridge = {
+                {0, 375}, {95, 367}, {172, 379}, {268, 359}, {352, 376}, {472, 364},
+                {558, 381}, {668, 362}, {785, 378}, {896, 358}, {1010, 377}, {1115, 359},
+                {1215, 379}, {1320, 365}, {1430, 382}, {1540, 361}, {1660, 378}, {1760, 359}, {1840, 370}
+            };
+            GeneralPath crust = new GeneralPath();
+            crust.moveTo(ridge[0][0], ridge[0][1]);
+            for (int point = 1; point < ridge.length; point++) {
+                crust.lineTo(ridge[point][0], ridge[point][1]);
+            }
+            crust.lineTo(1840, WORLD_HEIGHT);
+            crust.lineTo(0, WORLD_HEIGHT);
+            crust.closePath();
+            g.setPaint(new java.awt.GradientPaint(0, 365, new Color(91, 31, 41),
+                    0, WORLD_HEIGHT, new Color(23, 12, 27)));
+            g.fill(crust);
+
+            GeneralPath crustEdge = new GeneralPath();
+            crustEdge.moveTo(ridge[0][0], ridge[0][1]);
+            for (int point = 1; point < ridge.length; point++) {
+                crustEdge.lineTo(ridge[point][0], ridge[point][1]);
+            }
+            g.setColor(new Color(255, 116, 61, 190));
+            g.setStroke(new BasicStroke(3, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g.draw(crustEdge);
+
+            for (int[] crack : new int[][]{
+                {158, 396, 34, 22}, {431, 408, 43, 27}, {716, 397, 38, 30},
+                {1000, 410, 47, 29}, {1278, 397, 42, 32}, {1587, 411, 46, 30}
+            }) {
+                GeneralPath fissure = new GeneralPath();
+                fissure.moveTo(crack[0], crack[1]);
+                fissure.lineTo(crack[0] + crack[2] / 2, crack[1] + crack[3] / 2);
+                fissure.lineTo(crack[0] + crack[2] / 3, crack[1] + crack[3]);
+                fissure.moveTo(crack[0] + crack[2] / 2, crack[1] + crack[3] / 2);
+                fissure.lineTo(crack[0] + crack[2], crack[1] + crack[3] / 3);
+                g.setColor(new Color(255, 91, 49, 125));
+                g.setStroke(new BasicStroke(7, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                g.draw(fissure);
+                g.setColor(new Color(255, 202, 103, 220));
+                g.setStroke(new BasicStroke(2, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                g.draw(fissure);
+            }
+            g.setColor(new Color(255, 183, 92, 100));
+            for (int x = 56; x < WORLD_WIDTH; x += 190) {
+                g.fillOval(x, 386 + (x % 3) * 9, 4, 4);
             }
         }
     }
@@ -613,7 +994,7 @@ final class JourneyMapPanel extends JPanel {
             g.translate(0, -5 * hoverAmount);
             int stars = number == 1 ? service.stars(missionForStage(1))
                     : number == 3 ? service.stars(missionForStage(3)) : 0;
-            boolean locked = number == 2 || number == 4;
+            boolean locked = !isStageUnlocked(selectedWorld, number);
             boolean demo = number == 3;
             boolean selected = number == selectedStage;
             Color face = locked ? new Color(218, 224, 234) : stars > 0 ? new Color(66, 190, 131)
