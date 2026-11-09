@@ -41,7 +41,7 @@ final class JourneyMapPanel extends JPanel {
     private static final PlanetTheme[] PLANETS = {
         new PlanetTheme("지구", PlanetKind.EARTH, new Color(244, 250, 255), new Color(232, 246, 255),
                 new Color(215, 230, 249), new Color(155, 220, 151), new Color(98, 185, 128),
-                new Color(115, 210, 225), new Color(103, 189, 126), new Color(255, 231, 165)),
+                new Color(115, 210, 225), new Color(188, 151, 103), new Color(255, 231, 165)),
         new PlanetTheme("달", PlanetKind.MOON, new Color(20, 26, 48), new Color(48, 57, 83),
                 new Color(97, 105, 132), new Color(125, 130, 151), new Color(68, 74, 98),
                 null, new Color(181, 165, 245), new Color(224, 231, 246)),
@@ -357,6 +357,7 @@ final class JourneyMapPanel extends JPanel {
             paintHorizon(g);
             paintTrail(g);
             paintLandscape(g);
+            if (planet.kind == PlanetKind.EARTH) paintEarthAdventureDetails(g);
             g.setColor(planet.kind == PlanetKind.MOON
                     ? new Color(37, 43, 66, 220) : new Color(255, 255, 255, 225));
             g.fillRoundRect(660, WORLD_HEIGHT - 43, 520, 27, 13, 13);
@@ -399,6 +400,57 @@ final class JourneyMapPanel extends JPanel {
                     drawMountain(g, 670, 118, 510, 305, blend(planet.mountain, Color.WHITE, .1f));
                     drawMountain(g, 1330, 145, 400, 268, blend(planet.mountain, Color.BLACK, .08f));
                 }
+            }
+        }
+
+        private void paintEarthAdventureDetails(Graphics2D g) {
+            paintCamp(g, 66, 390);
+            paintTrailSign(g, 470, 366);
+            paintTrailSign(g, 1365, 368);
+            paintFootbridge(g, 883, 447, 142);
+        }
+
+        private void paintCamp(Graphics2D g, int x, int baseY) {
+            g.setColor(new Color(66, 119, 81, 48));
+            g.fillOval(x - 8, baseY - 7, 82, 17);
+            g.setColor(new Color(184, 123, 76));
+            g.fillPolygon(new int[]{x, x + 31, x + 63}, new int[]{baseY, baseY - 43, baseY}, 3);
+            g.setColor(new Color(245, 218, 165));
+            g.fillPolygon(new int[]{x + 31, x + 63, x + 63}, new int[]{baseY - 43, baseY, baseY}, 3);
+            g.setColor(new Color(105, 76, 57));
+            g.fillRoundRect(x + 25, baseY - 21, 13, 21, 5, 5);
+            g.setColor(new Color(255, 220, 139));
+            g.fillOval(x + 72, baseY - 15, 12, 12);
+            g.setColor(new Color(234, 148, 75));
+            g.fillOval(x + 75, baseY - 12, 6, 8);
+        }
+
+        private void paintTrailSign(Graphics2D g, int centerX, int baseY) {
+            g.setColor(new Color(101, 75, 53, 210));
+            g.fillRoundRect(centerX - 4, baseY - 52, 8, 54, 4, 4);
+            int boardY = baseY - 47;
+            g.setColor(new Color(190, 143, 91));
+            g.fillRoundRect(centerX - 25, boardY, 48, 17, 5, 5);
+            g.fillPolygon(
+                    new int[]{centerX + 16, centerX + 31, centerX + 16},
+                    new int[]{boardY, boardY + 8, boardY + 17}, 3);
+            g.setColor(new Color(255, 236, 194, 220));
+            g.setStroke(new BasicStroke(2, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g.drawLine(centerX - 15, boardY + 8, centerX + 15, boardY + 8);
+        }
+
+        private void paintFootbridge(Graphics2D g, int x, int y, int width) {
+            g.setColor(new Color(55, 104, 119, 72));
+            g.fillRoundRect(x - 8, y + 7, width + 16, 22, 8, 8);
+            g.setColor(new Color(105, 76, 55));
+            g.setStroke(new BasicStroke(5, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g.drawLine(x + 5, y + 10, x + width - 5, y + 10);
+            g.drawLine(x + 5, y + 25, x + width - 5, y + 25);
+            g.setColor(new Color(184, 133, 83));
+            g.fillRoundRect(x, y + 12, width, 11, 5, 5);
+            g.setColor(new Color(235, 194, 132));
+            for (int plankX = x + 9; plankX < x + width - 4; plankX += 17) {
+                g.drawLine(plankX, y + 13, plankX, y + 21);
             }
         }
 
