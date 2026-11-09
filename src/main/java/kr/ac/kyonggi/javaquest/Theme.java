@@ -96,8 +96,19 @@ public final class Theme {
     }
 
     public static void drawGiryong(Graphics2D graphics, int x, int y, int width, int height) {
+        if (width <= 0 || height <= 0) return;
         if (GIRYONG != null) {
-            graphics.drawImage(GIRYONG, x, y, width, height, null);
+            double scale = Math.min(width / (double) GIRYONG.getWidth(), height / (double) GIRYONG.getHeight());
+            int drawWidth = Math.max(1, (int) Math.round(GIRYONG.getWidth() * scale));
+            int drawHeight = Math.max(1, (int) Math.round(GIRYONG.getHeight() * scale));
+            int drawX = x + (width - drawWidth) / 2;
+            int drawY = y + (height - drawHeight) / 2;
+            Graphics2D mascotGraphics = (Graphics2D) graphics.create();
+            mascotGraphics.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+            mascotGraphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+            mascotGraphics.setRenderingHint(RenderingHints.KEY_ALPHA_INTERPOLATION, RenderingHints.VALUE_ALPHA_INTERPOLATION_QUALITY);
+            mascotGraphics.drawImage(GIRYONG, drawX, drawY, drawWidth, drawHeight, null);
+            mascotGraphics.dispose();
             return;
         }
         graphics.setColor(new Color(91, 193, 126));
