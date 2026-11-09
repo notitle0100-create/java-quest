@@ -106,14 +106,12 @@ final class JourneyMapPanel extends JPanel {
         JPanel titleBlock = new JPanel();
         titleBlock.setOpaque(false);
         titleBlock.setLayout(new javax.swing.BoxLayout(titleBlock, javax.swing.BoxLayout.Y_AXIS));
-        JLabel eyebrow = Theme.label("JAVA QUEST · PLANET ADVENTURE", 10, new Color(83, 162, 190));
-        eyebrow.setFont(eyebrow.getFont().deriveFont(Font.BOLD, 10f));
-        titleBlock.add(eyebrow);
+        worldSubtitle.setFont(new Font("Malgun Gothic", Font.BOLD, 11));
+        worldSubtitle.setForeground(new Color(106, 119, 146));
+        titleBlock.add(worldSubtitle);
         titleBlock.add(javax.swing.Box.createVerticalStrut(4));
         worldTitle.setFont(worldTitle.getFont().deriveFont(Font.BOLD, 24f));
         titleBlock.add(worldTitle);
-        titleBlock.add(javax.swing.Box.createVerticalStrut(2));
-        titleBlock.add(worldSubtitle);
         titleBlock.add(javax.swing.Box.createVerticalStrut(9));
         JPanel selector = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 6, 0));
         selector.setOpaque(false);
@@ -122,10 +120,10 @@ final class JourneyMapPanel extends JPanel {
             JButton button = new JButton("%02d  %s".formatted(worldNumber, PLANETS[index].name));
             button.setName("world-" + worldNumber);
             button.setUI(new BasicButtonUI());
-            button.setFont(new Font("Malgun Gothic", Font.BOLD, 11));
+            button.setFont(new Font("Malgun Gothic", Font.BOLD, 12));
             button.setFocusPainted(false);
             button.setOpaque(true);
-            button.setPreferredSize(new Dimension(90, 30));
+            button.setPreferredSize(new Dimension(98, 32));
             button.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
             button.addActionListener(event -> selectWorld(worldNumber));
             worldButtons.add(button);
@@ -136,12 +134,12 @@ final class JourneyMapPanel extends JPanel {
 
         JPanel progressCard = new JPanel();
         progressCard.setLayout(new javax.swing.BoxLayout(progressCard, javax.swing.BoxLayout.Y_AXIS));
-        progressCard.setBackground(new Color(255, 255, 255, 235));
+        progressCard.setBackground(new Color(249, 251, 255));
         progressCard.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(new Color(226, 232, 242)),
-                BorderFactory.createEmptyBorder(10, 13, 10, 13)));
-        worldProgress.setFont(new Font("Malgun Gothic", Font.BOLD, 11));
-        worldProgress.setForeground(new Color(92, 106, 132));
+                BorderFactory.createLineBorder(new Color(230, 234, 243)),
+                BorderFactory.createEmptyBorder(9, 12, 9, 12)));
+        worldProgress.setFont(new Font("Malgun Gothic", Font.BOLD, 12));
+        worldProgress.setForeground(new Color(72, 87, 116));
         worldProgress.setAlignmentX(Component.LEFT_ALIGNMENT);
         progressCard.add(worldProgress);
         progressCard.add(javax.swing.Box.createVerticalStrut(8));
@@ -202,9 +200,7 @@ final class JourneyMapPanel extends JPanel {
     private void updateWorldHeader() {
         PlanetTheme planet = PLANETS[selectedWorld - 1];
         worldTitle.setText(WORLD_TITLES[selectedWorld - 1]);
-        worldSubtitle.setText("WORLD %02d · %s  |  %s"
-                .formatted(selectedWorld, planet.name, BETA_PREVIEW_MODE
-                        ? "베타 미리보기 · 전체 월드 탐색 가능" : "스테이지를 순서대로 해금하세요."));
+        worldSubtitle.setText("WORLD %02d   ·   %s".formatted(selectedWorld, planet.name));
     }
 
     private void updateWorldButtons() {
@@ -289,7 +285,7 @@ final class JourneyMapPanel extends JPanel {
 
     private void updateProgress() {
         int done = service.completedCount(currentChapter());
-        worldProgress.setText("이번 월드 진행     " + done + " / 4");
+        worldProgress.setText("진행도       " + done + " / 4");
         worldProgressBar.setValue(done);
     }
 
@@ -307,7 +303,6 @@ final class JourneyMapPanel extends JPanel {
         private final List<JLabel> stageNames = new ArrayList<>();
         private final List<JLabel> stageDescriptions = new ArrayList<>();
         private final MascotMarker mascot = new MascotMarker();
-        private final JLabel speech = new JLabel("개념 카드를 선택 · Enter로 입장", SwingConstants.CENTER);
         private PlanetTheme planet = PLANETS[selectedWorld - 1];
         private Timer mascotTimer;
 
@@ -318,14 +313,6 @@ final class JourneyMapPanel extends JPanel {
             setOpaque(true);
             setFocusable(true);
             add(mascot);
-            speech.setOpaque(true);
-            speech.setBackground(Color.WHITE);
-            speech.setForeground(new Color(71, 83, 109));
-            speech.setFont(new Font("Malgun Gothic", Font.BOLD, 11));
-            speech.setBorder(BorderFactory.createCompoundBorder(
-                    BorderFactory.createLineBorder(new Color(229, 233, 241)),
-                    BorderFactory.createEmptyBorder(7, 10, 7, 10)));
-            add(speech);
             setMascotPosition(NODE_X[0] + 63, NODE_Y[0] - 116);
             for (int stage = 1; stage <= 4; stage++) {
                 StageNode node = new StageNode(stage);
@@ -337,37 +324,35 @@ final class JourneyMapPanel extends JPanel {
                 });
                 nodes.add(node);
                 add(node);
-                JLabel tag = new JLabel("STAGE %02d%s".formatted(stage, stage == 4 ? " · BOSS" : ""), SwingConstants.CENTER);
-                tag.setFont(new Font("Malgun Gothic", Font.BOLD, 9));
+                JLabel tag = new JLabel(stage == 4 ? "4단계 · 최종 보스" : "%d단계".formatted(stage), SwingConstants.CENTER);
+                tag.setFont(new Font("Malgun Gothic", Font.BOLD, 11));
                 tag.setForeground(new Color(116, 128, 151));
                 stageTags.add(tag);
                 add(tag);
                 JLabel title = new JLabel(TITLES[stage - 1], SwingConstants.CENTER);
-                title.setFont(new Font("Malgun Gothic", Font.BOLD, 13));
+                title.setFont(new Font("Malgun Gothic", Font.BOLD, 15));
                 title.setForeground(new Color(35, 50, 82));
                 stageNames.add(title);
                 add(title);
                 JLabel subtitle = new JLabel(SUBTITLES[stage - 1], SwingConstants.CENTER);
-                subtitle.setFont(new Font("Malgun Gothic", Font.PLAIN, 10));
+                subtitle.setFont(new Font("Malgun Gothic", Font.PLAIN, 12));
                 subtitle.setForeground(new Color(95, 109, 135));
                 stageDescriptions.add(subtitle);
                 add(subtitle);
             }
+            setPlanet(planet);
         }
 
         void setPlanet(PlanetTheme nextPlanet) {
             planet = nextPlanet;
-            boolean darkSky = planet.kind == PlanetKind.MOON;
-            speech.setBackground(darkSky ? new Color(52, 59, 86) : Color.WHITE);
-            speech.setForeground(darkSky ? new Color(242, 244, 255) : new Color(71, 83, 109));
-            for (JLabel label : stageTags) label.setForeground(darkSky ? new Color(198, 205, 228) : new Color(116, 128, 151));
-            for (JLabel label : stageNames) label.setForeground(darkSky ? new Color(246, 247, 255) : new Color(35, 50, 82));
-            for (JLabel label : stageDescriptions) label.setForeground(darkSky ? new Color(218, 223, 241) : new Color(95, 109, 135));
+            boolean darkSky = planet.kind != PlanetKind.EARTH;
+            for (JLabel label : stageTags) label.setForeground(darkSky ? new Color(255, 204, 147) : new Color(103, 119, 145));
+            for (JLabel label : stageNames) label.setForeground(darkSky ? new Color(250, 247, 255) : new Color(35, 50, 82));
+            for (JLabel label : stageDescriptions) label.setForeground(darkSky ? new Color(225, 224, 238) : new Color(83, 99, 125));
             repaint();
         }
 
         void updateSelection() {
-            speech.setText(TITLES[selectedStage - 1] + " 선택 · Enter로 입장");
             repaint();
         }
 
@@ -392,7 +377,6 @@ final class JourneyMapPanel extends JPanel {
 
         private void setMascotPosition(int x, int y) {
             mascot.setBounds(x, y, 76, 125);
-            speech.setBounds(x - 98, y - 29, 190, 31);
         }
 
         @Override
@@ -401,9 +385,9 @@ final class JourneyMapPanel extends JPanel {
                 int x = NODE_X[index];
                 int y = NODE_Y[index];
                 nodes.get(index).setBounds(x - 44, y - 44, 88, 88);
-                getComponent(3 + index * 4).setBounds(x - 92, y + 50, 184, 18);
-                getComponent(4 + index * 4).setBounds(x - 92, y + 67, 184, 22);
-                getComponent(5 + index * 4).setBounds(x - 108, y + 87, 216, 20);
+                getComponent(2 + index * 4).setBounds(x - 98, y + 48, 196, 18);
+                getComponent(3 + index * 4).setBounds(x - 98, y + 65, 196, 24);
+                getComponent(4 + index * 4).setBounds(x - 108, y + 89, 216, 20);
             }
             if (mascotTimer == null || !mascotTimer.isRunning()) {
                 int mascotX = selectedStage == 4 ? NODE_X[3] - 145 : NODE_X[selectedStage - 1] + 63;
@@ -423,18 +407,37 @@ final class JourneyMapPanel extends JPanel {
             paintTrail(g);
             paintLandscape(g);
             if (planet.kind == PlanetKind.EARTH) paintEarthAdventureDetails(g);
-            boolean darkWorld = planet.kind == PlanetKind.MOON || planet.kind == PlanetKind.SATURN
-                    || planet.kind == PlanetKind.SUN;
-            g.setColor(darkWorld
-                    ? new Color(37, 43, 66, 220) : new Color(255, 255, 255, 225));
-            g.fillRoundRect(660, WORLD_HEIGHT - 43, 520, 27, 13, 13);
-            g.setColor(darkWorld ? new Color(236, 224, 247) : new Color(82, 98, 124));
-            g.setFont(new Font("Malgun Gothic", Font.BOLD, 10));
-            String controls = BETA_PREVIEW_MODE
-                    ? "베타 미리보기    ←  →  스테이지·월드 이동    ENTER 입장"
-                    : "←  →  스테이지 이동    월드 경계에서 이동    ENTER 입장";
-            g.drawString(controls, 805, WORLD_HEIGHT - 25);
+            paintStageLabelBackdrops(g);
+            paintControlsHud(g);
             g.dispose();
+        }
+
+        private void paintStageLabelBackdrops(Graphics2D g) {
+            boolean darkSky = planet.kind != PlanetKind.EARTH;
+            for (int index = 0; index < NODE_X.length; index++) {
+                int x = NODE_X[index] - 102;
+                int y = NODE_Y[index] + 47;
+                g.setColor(darkSky ? new Color(13, 18, 36, 166) : new Color(255, 255, 255, 190));
+                g.fillRoundRect(x, y, 204, 66, 17, 17);
+                g.setColor(darkSky ? new Color(231, 224, 248, 56) : new Color(255, 255, 255, 220));
+                g.setStroke(new BasicStroke(1));
+                g.drawRoundRect(x, y, 204, 66, 17, 17);
+            }
+        }
+
+        private void paintControlsHud(Graphics2D g) {
+            String controls = BETA_PREVIEW_MODE
+                    ? "베타   ·   ←  → 이동     ENTER 입장"
+                    : "←  → 이동     ENTER 입장";
+            int width = BETA_PREVIEW_MODE ? 356 : 296;
+            int x = (WORLD_WIDTH - width) / 2;
+            int y = WORLD_HEIGHT - 46;
+            g.setColor(new Color(13, 19, 38, 214));
+            g.fillRoundRect(x, y, width, 32, 16, 16);
+            g.setColor(new Color(240, 235, 249));
+            g.setFont(new Font("Malgun Gothic", Font.BOLD, 12));
+            int textWidth = g.getFontMetrics().stringWidth(controls);
+            g.drawString(controls, x + (width - textWidth) / 2, y + 21);
         }
 
         private void paintHorizon(Graphics2D g) {
@@ -1019,7 +1022,7 @@ final class JourneyMapPanel extends JPanel {
                 g.drawArc(37, 20, 16, 23, 0, 180);
             } else {
                 g.setFont(new Font("Malgun Gothic", Font.BOLD, 29));
-                String icon = stars > 0 ? "✓" : ICONS[number - 1];
+                String icon = ICONS[number - 1];
                 int width = g.getFontMetrics().stringWidth(icon);
                 g.drawString(icon, 44 - width / 2, 52);
             }
