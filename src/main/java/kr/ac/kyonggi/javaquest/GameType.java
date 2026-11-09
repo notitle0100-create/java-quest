@@ -1,10 +1,10 @@
 package kr.ac.kyonggi.javaquest;
 
 public enum GameType {
-    MATCHING("코드 짝 맞추기", "코드와 개념을 연결해 문법 구조를 익혀요"),
-    TYPING("코드 밀어내기", "정확한 타이핑으로 상대를 밀어내요"),
-    STACK("정답 담기", "기룡이를 좌우로 움직여 정답 카드를 받아요"),
-    BUG_HUNTER("버그 헌터", "정상 코드와 비교해 오류를 찾아요");
+    MATCHING("개념 카드", "용어와 설명 카드를 뒤집어 짝을 맞춰요"),
+    TYPING("오류 수정", "Java 코드의 오류를 찾아 고쳐요"),
+    STACK("정답 수집", "기룡이를 움직여 Java 코드 줄을 순서대로 받아요"),
+    BUG_HUNTER("코딩 보스", "조건을 충족하는 코드를 작성해 보스를 공략해요");
 
     private final String title;
     private final String description;

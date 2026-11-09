@@ -4,7 +4,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** In-memory content repository. It can later be replaced with a database repository. */
+/** Static Java lesson content used by the Swing learning app. */
 public final class LearningData {
     private LearningData() {
     }
@@ -15,14 +15,14 @@ public final class LearningData {
                 List.of(
                         chapter(1, "변수와 자료형", "값을 저장하는 변수와 자료형을 익혀요.",
                                 pairs(
-                                        "int score = 10;", "정수형 변수에 값을 저장한다",
-                                        "String name = \"Giryong\";", "문자열 변수에 이름을 저장한다",
-                                        "boolean ready = true;", "참 또는 거짓 값을 저장한다",
-                                        "class Hero { }", "객체를 만들기 위한 설계도를 선언한다",
-                                        "void attack() { }", "객체의 동작을 메소드로 정의한다",
-                                        "package javaquest;", "관련 클래스를 묶는 패키지를 선언한다",
-                                        "Hero hero = new Hero();", "클래스로 객체를 생성한다",
-                                        "private int hp;", "필드에 직접 접근하지 못하게 제한한다"),
+                                        "int score = 10;", "값을 저장하는 변수",
+                                        "void attack() { }", "객체가 수행할 동작을 정의한 코드 묶음",
+                                        "package javaquest;", "관련 클래스를 묶어 관리하는 단위",
+                                        "class Hero { }", "객체를 만들기 위한 설계도",
+                                        "Hero hero = new Hero();", "클래스를 바탕으로 만들어진 실체",
+                                        "Hero(String name) { }", "객체를 생성할 때 초기값을 설정하는 생성자",
+                                        "class Mage extends Hero { }", "기존 클래스의 기능을 물려받는 것",
+                                        "private int hp;", "데이터를 숨기고 접근을 제한하는 것"),
                                 "int level = 1;",
                                 List.of("int score = 0;", "score = score + 10;", "System.out.println(score);"),
                                 "int age = 20;\nSystem.out.println(age);",
@@ -63,9 +63,7 @@ public final class LearningData {
                                 "package quest.java;\n\npublic class Quest {\n}",
                                 List.of("import java.util.ArrayList;", "package java.quest;", "import = java.util.Scanner;"), 2,
                                 "package 선언은 소스 파일의 가장 위에 한 번만 작성해요.")));
-        if (!service.loadLocalProgress()) {
-            service.seedDemoProgress();
-        }
+        service.loadLocalProgress();
         return service;
     }
 

@@ -6,6 +6,7 @@ import java.awt.Color;
 import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.FlowLayout;
 import java.awt.RenderingHints;
 import java.awt.event.ActionEvent;
 import java.util.ArrayList;
@@ -16,6 +17,7 @@ import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.InputMap;
+import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -25,10 +27,9 @@ import javax.swing.Timer;
 /** Stage 3: guide Giryong to catch Java code lines in order. */
 final class CatchGamePanel extends GamePanelBase {
     private static final int STARTING_HEARTS = 3;
-    private static final int ARENA_WIDTH = 900;
-    private static final int ARENA_HEIGHT = 460;
-
     private final boolean challenge;
+    private final int arenaWidth;
+    private final int arenaHeight;
     private final List<String> answers;
     private final CatchArena arena;
     private final JLabel targetLabel = Theme.label("", 18, Theme.PURPLE_DARK);
@@ -45,6 +46,8 @@ final class CatchGamePanel extends GamePanelBase {
     CatchGamePanel(JavaQuestFrame frame, LearningService service, Mission mission, boolean challenge) {
         super(frame, service, mission);
         this.challenge = challenge;
+        arenaWidth = Math.max(900, Math.min(1600, frame.getWidth() - 96));
+        arenaHeight = Math.max(360, frame.getHeight() - 320);
         answers = codeLines(mission.chapterNumber(), challenge);
         arena = new CatchArena();
         addGameHeader("기룡이를 좌우로 움직여 정답 Java 코드 줄을 순서대로 담으세요. 오답은 피해야 해요.");
@@ -71,15 +74,24 @@ final class CatchGamePanel extends GamePanelBase {
         add(hud);
         add(Box.createVerticalStrut(10));
 
+        JPanel difficulty = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
+        difficulty.setOpaque(false);
+        difficulty.setAlignmentX(LEFT_ALIGNMENT);
+        JButton easyButton = difficultyButton("쉬움 · 5줄 · 느린 낙하", !challenge);
+        JButton challengeButton = difficultyButton("도전 · 8줄 · 빠른 낙하", challenge);
+        easyButton.addActionListener(event -> { if (challenge) frame.showGame(mission, false); });
+        challengeButton.addActionListener(event -> { if (!challenge) frame.showGame(mission, true); });
+        difficulty.add(easyButton);
+        difficulty.add(challengeButton);
+        add(difficulty);
+        add(Box.createVerticalStrut(6));
+
         arena.setAlignmentX(CENTER_ALIGNMENT);
         add(arena);
         add(Box.createVerticalStrut(8));
         feedbackLabel.setAlignmentX(LEFT_ALIGNMENT);
         add(feedbackLabel);
-        add(Box.createVerticalStrut(8));
-        JPanel hint = panelCard();
-        hint.add(Theme.label("🐉 기룡이의 팁  " + mission.hint(), 14, Theme.PURPLE_DARK));
-        add(hint);
+        setBorder(Theme.padding(12, 30, 12, 30));
 
         installKeyboardControls();
         refreshHud();
@@ -105,8 +117,8 @@ final class CatchGamePanel extends GamePanelBase {
                     ? new String[]{"package quest.java;", "import java.util.ArrayList;", "public class Quest {", "    ArrayList<String> quests = new ArrayList<>();", "    void addQuest() {", "        quests.add(\"Java\");", "    }", "}"}
                     : new String[]{"package quest.java;", "import java.util.ArrayList;", "public class Quest {", "    String name = \"Java\";", "}"};
             default -> challenge
-                    ? new String[]{"class Hero {", "    private int score = 0;", "    void collect() {", "        score += 10;", "        score += 5;", "        System.out.println(score);", "    }", "}"}
-                    : new String[]{"int score = 0;", "score += 10;", "int bonus = 5;", "score += bonus;", "System.out.println(score);"};
+                    ? new String[]{"class Hero {", "    private int hp = 100;", "    String name = \"Giryong\";", "    void attack() {", "        hp -= 10;", "        System.out.println(name);", "    }", "}"}
+                    : new String[]{"class Hero {", "    void attack() {", "        System.out.println(\"Attack!\");", "    }", "}"};
         };
         return List.of(lines);
     }
@@ -121,6 +133,19 @@ final class CatchGamePanel extends GamePanelBase {
         getActionMap().put("moveRight", new AbstractAction() {
             @Override public void actionPerformed(ActionEvent event) { arena.movePlayer(1); }
         });
+    }
+
+    private JButton difficultyButton(String text, boolean selected) {
+        JButton button = new JButton(text);
+        button.setFont(new Font("Malgun Gothic", Font.BOLD, 10));
+        button.setForeground(selected ? Theme.PURPLE_DARK : Theme.MUTED);
+        button.setBackground(selected ? new Color(241, 239, 255) : Color.WHITE);
+        button.setOpaque(true);
+        button.setFocusPainted(false);
+        button.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(selected ? new Color(202, 194, 245) : Theme.LINE),
+                BorderFactory.createEmptyBorder(7, 10, 7, 10)));
+        return button;
     }
 
     private void tick() {
@@ -179,7 +204,7 @@ final class CatchGamePanel extends GamePanelBase {
             javax.swing.JOptionPane.showMessageDialog(frame,
                     "하트를 모두 잃었어요. 미션 목록에서 다시 도전해 보세요!",
                     "정답 담기", javax.swing.JOptionPane.INFORMATION_MESSAGE);
-            frame.showChapter(mission.chapterNumber());
+            frame.showMap();
         }
         refreshHud();
     }
@@ -208,21 +233,21 @@ final class CatchGamePanel extends GamePanelBase {
         private static final int CARD_HEIGHT = 38;
         private final List<FallingCard> cards = new ArrayList<>();
         private final Random random = new Random();
-        private int playerX = ARENA_WIDTH / 2 - PLAYER_WIDTH / 2;
+        private int playerX = arenaWidth / 2 - PLAYER_WIDTH / 2;
         private int spawnTicks;
         private boolean targetInFlight;
         private boolean damageFlash;
 
         CatchArena() {
-            setPreferredSize(new java.awt.Dimension(ARENA_WIDTH, ARENA_HEIGHT));
-            setMaximumSize(new java.awt.Dimension(1200, ARENA_HEIGHT));
+            setPreferredSize(new java.awt.Dimension(arenaWidth, arenaHeight));
+            setMaximumSize(new java.awt.Dimension(arenaWidth, arenaHeight));
             setBackground(new Color(225, 245, 255));
             setBorder(BorderFactory.createLineBorder(new Color(116, 199, 232), 2));
         }
 
         void movePlayer(int direction) {
             if (over) return;
-            playerX = Math.max(12, Math.min(ARENA_WIDTH - PLAYER_WIDTH - 12, playerX + direction * 30));
+            playerX = Math.max(12, Math.min(arenaWidth - PLAYER_WIDTH - 12, playerX + direction * 30));
             repaint();
         }
 
@@ -235,11 +260,11 @@ final class CatchGamePanel extends GamePanelBase {
             for (int index = cards.size() - 1; index >= 0; index--) {
                 FallingCard card = cards.get(index);
                 card.y += challenge ? (card.targetIndex == targetIndex ? 4.5 : 4.2) : (card.targetIndex == targetIndex ? 3.4 : 3.1);
-                if (card.y >= ARENA_HEIGHT - 80 && overlapsPlayer(card)) {
+                if (card.y >= arenaHeight - 80 && overlapsPlayer(card)) {
                     cards.remove(index);
                     caught(card);
                     if (over) break;
-                } else if (card.y > ARENA_HEIGHT + CARD_HEIGHT) {
+                } else if (card.y > arenaHeight + CARD_HEIGHT) {
                     cards.remove(index);
                     missed(card);
                 }
@@ -260,7 +285,7 @@ final class CatchGamePanel extends GamePanelBase {
                 text = wrongCardText();
             }
             int width = Math.max(150, Math.min(460, 36 + text.length() * 8));
-            int x = 12 + random.nextInt(Math.max(1, ARENA_WIDTH - width - 24));
+            int x = 12 + random.nextInt(Math.max(1, arenaWidth - width - 24));
             cards.add(new FallingCard(text, lineIndex, x, -CARD_HEIGHT, width));
         }
 
@@ -276,7 +301,7 @@ final class CatchGamePanel extends GamePanelBase {
 
         private boolean overlapsPlayer(FallingCard card) {
             int center = card.x + card.width / 2;
-            return card.y + CARD_HEIGHT >= ARENA_HEIGHT - 100
+            return card.y + CARD_HEIGHT >= arenaHeight - 100
                     && center >= playerX - 8 && center <= playerX + PLAYER_WIDTH + 8;
         }
 
@@ -304,7 +329,7 @@ final class CatchGamePanel extends GamePanelBase {
             g.fillOval(690, 80, 112, 32);
             g.fillOval(748, 57, 72, 50);
             g.setColor(new Color(198, 232, 247));
-            g.fillRect(0, ARENA_HEIGHT - 29, getWidth(), 29);
+            g.fillRect(0, arenaHeight - 29, getWidth(), 29);
         }
 
         private void paintCodeStack(Graphics2D g) {
@@ -345,7 +370,7 @@ final class CatchGamePanel extends GamePanelBase {
         }
 
         private void paintPlayer(Graphics2D g) {
-            int y = ARENA_HEIGHT - 101;
+            int y = arenaHeight - 101;
             Theme.drawGiryong(g, playerX + 3, y - 8, PLAYER_WIDTH - 6, 76);
             g.setColor(new Color(155, 98, 42));
             g.fillRoundRect(playerX - 2, y + 57, PLAYER_WIDTH + 4, 22, 8, 8);

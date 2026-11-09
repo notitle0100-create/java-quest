@@ -1,7 +1,10 @@
 package kr.ac.kyonggi.javaquest;
 
 import java.awt.Color;
+import java.awt.BorderLayout;
+import java.awt.Component;
 import java.awt.Dimension;
+import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GridLayout;
 import java.util.ArrayList;
@@ -16,6 +19,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.SwingConstants;
 import javax.swing.Timer;
+import javax.swing.plaf.basic.BasicButtonUI;
 
 /** Memory-card game that pairs Java code with the concept it represents. */
 final class MatchingGamePanel extends GamePanelBase {
@@ -44,12 +48,33 @@ final class MatchingGamePanel extends GamePanelBase {
 
         addGameHeader("Java 코드와 개념 카드를 기억해 짝을 맞추세요.");
         JPanel title = panelCard();
-        title.setLayout(new BoxLayout(title, BoxLayout.Y_AXIS));
-        title.add(Theme.heading("개념 카드 짝 맞추기"));
-        title.add(Box.createVerticalStrut(4));
-        title.add(Theme.label(challenge ? "도전 단계 · 4×4 카드" : "쉬움 단계 · 2×2 카드", 14, Theme.PURPLE));
-        title.add(Box.createVerticalStrut(8));
-        title.add(progress);
+        title.setLayout(new BorderLayout(12, 0));
+        title.setAlignmentX(Component.LEFT_ALIGNMENT);
+        title.setMaximumSize(new Dimension(Integer.MAX_VALUE, 96));
+        JPanel titleWords = new JPanel();
+        titleWords.setOpaque(false);
+        titleWords.setLayout(new BoxLayout(titleWords, BoxLayout.Y_AXIS));
+        titleWords.add(Theme.heading("개념 카드 짝 맞추기"));
+        titleWords.add(Box.createVerticalStrut(4));
+        titleWords.add(Theme.label("카드 두 장을 뒤집어 Java 개념의 짝을 찾아보세요.", 12, Theme.MUTED));
+        title.add(titleWords, BorderLayout.CENTER);
+        JPanel difficultyPicker = new JPanel(new FlowLayout(FlowLayout.RIGHT, 5, 0));
+        difficultyPicker.setOpaque(false);
+        JButton easyButton = difficultyButton("쉬움 · 2×2", !challenge);
+        JButton challengeButton = difficultyButton("도전 · 4×4", challenge);
+        easyButton.addActionListener(event -> {
+            if (challenge) frame.showGame(mission, false);
+        });
+        challengeButton.addActionListener(event -> {
+            if (!challenge) frame.showGame(mission, true);
+        });
+        difficultyPicker.add(easyButton);
+        difficultyPicker.add(challengeButton);
+        title.add(difficultyPicker, BorderLayout.NORTH);
+        JPanel titleFooter = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        titleFooter.setOpaque(false);
+        titleFooter.add(progress);
+        title.add(titleFooter, BorderLayout.SOUTH);
         add(title);
         add(Box.createVerticalStrut(12));
 
@@ -57,9 +82,12 @@ final class MatchingGamePanel extends GamePanelBase {
         int rows = (deck.size() + columns - 1) / columns;
         JPanel grid = new JPanel(new GridLayout(rows, columns, 12, 12));
         grid.setOpaque(false);
-        grid.setMaximumSize(new Dimension(900, challenge ? 430 : 260));
+        grid.setPreferredSize(new Dimension(900, challenge ? 390 : 340));
+        grid.setMinimumSize(new Dimension(720, challenge ? 360 : 320));
+        grid.setMaximumSize(new Dimension(1100, challenge ? 430 : 370));
         for (Card card : deck) {
             JButton button = new JButton("?");
+            button.setUI(new BasicButtonUI());
             button.setFont(new Font("Malgun Gothic", Font.BOLD, 29));
             button.setForeground(Color.WHITE);
             button.setBackground(Theme.PURPLE);
@@ -75,6 +103,8 @@ final class MatchingGamePanel extends GamePanelBase {
         }
         JPanel center = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.CENTER, 0, 0));
         center.setOpaque(false);
+        center.setAlignmentX(Component.LEFT_ALIGNMENT);
+        center.setMaximumSize(new Dimension(Integer.MAX_VALUE, challenge ? 410 : 360));
         center.add(grid);
         add(center);
         add(Box.createVerticalStrut(12));
@@ -82,8 +112,24 @@ final class MatchingGamePanel extends GamePanelBase {
         add(feedback);
         add(Box.createVerticalStrut(10));
         JPanel hint = panelCard();
+        hint.setAlignmentX(Component.LEFT_ALIGNMENT);
+        hint.setMaximumSize(new Dimension(Integer.MAX_VALUE, 72));
         hint.add(Theme.label("🐉 기룡이의 힌트  " + mission.hint(), 14, Theme.PURPLE_DARK));
         add(hint);
+    }
+
+    private JButton difficultyButton(String text, boolean selected) {
+        JButton button = new JButton(text);
+        button.setUI(new BasicButtonUI());
+        button.setOpaque(true);
+        button.setBackground(selected ? new Color(241, 239, 255) : Color.WHITE);
+        button.setForeground(selected ? Theme.PURPLE_DARK : Theme.MUTED);
+        button.setFont(new Font("Malgun Gothic", Font.BOLD, 10));
+        button.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(selected ? new Color(202, 194, 245) : Theme.LINE),
+                BorderFactory.createEmptyBorder(7, 9, 7, 9)));
+        button.setFocusPainted(false);
+        return button;
     }
 
     private void reveal(Card card, JButton button) {

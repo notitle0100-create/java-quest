@@ -1,212 +1,307 @@
 package kr.ac.kyonggi.javaquest;
 
 import java.awt.BasicStroke;
+import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.Point;
 import java.awt.RenderingHints;
+import java.awt.event.ActionEvent;
 import java.awt.geom.GeneralPath;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.IntConsumer;
+import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.KeyStroke;
 import javax.swing.SwingConstants;
+import javax.swing.SwingUtilities;
 
-/**
- * Side-scrolling chapter map for the desktop Swing application.
- */
+/** Web-demo-inspired side-scrolling adventure map for the Swing app. */
 final class JourneyMapPanel extends JPanel {
-    private static final int MAP_WIDTH = 1640;
-    private static final int MAP_HEIGHT = 520;
-    private static final int NODE_SIZE = 96;
+    private static final int WORLD_WIDTH = 1840;
+    private static final int WORLD_HEIGHT = 520;
+    private static final int[] NODE_X = {248, 680, 1120, 1570};
+    private static final int[] NODE_Y = {355, 205, 340, 205};
+    private static final String[] TITLES = {"개념 카드", "오류 수정", "정답 수집", "코딩 보스"};
+    private static final String[] SUBTITLES = {"용어 짝 맞추기", "코드 고치기", "기룡이를 좌우로 이동", "조건을 만족하는 코드"};
+    private static final String[] ICONS = {"1", "2", "3", "4"};
 
     private final LearningService service;
-    private final IntConsumer openChapter;
-    private final List<NodeButton> nodes = new ArrayList<>();
-    private final List<JLabel> chapterLabels = new ArrayList<>();
-    private final MascotMarker mascot = new MascotMarker();
-    private final JLabel chapterLabel = new JLabel();
+    private final IntConsumer openStage;
+    private final JScrollPane mapScroll;
+    private final MapWorld world;
+    private final JLabel worldProgress = new JLabel();
+    private int selectedStage = 1;
 
-    JourneyMapPanel(LearningService service, IntConsumer openChapter) {
+    JourneyMapPanel(LearningService service, IntConsumer openStage) {
         this.service = service;
-        this.openChapter = openChapter;
-        setLayout(null);
-        setOpaque(true);
-        setBackground(new Color(248, 251, 255));
-        setPreferredSize(new Dimension(MAP_WIDTH, MAP_HEIGHT));
-        setMaximumSize(new Dimension(MAP_WIDTH, MAP_HEIGHT));
-        setBorder(BorderFactory.createLineBorder(new Color(225, 235, 245)));
+        this.openStage = openStage;
+        setLayout(new BorderLayout(0, 0));
+        setFocusable(true);
+        setBackground(new Color(246, 249, 255));
+        setBorder(BorderFactory.createEmptyBorder());
+        add(buildHeading(), BorderLayout.NORTH);
 
-        buildHeader();
-        buildNodes();
-        add(mascot);
-        chapterLabel.setHorizontalAlignment(SwingConstants.CENTER);
-        chapterLabel.setFont(new Font("Malgun Gothic", Font.BOLD, 14));
-        chapterLabel.setForeground(Theme.PURPLE_DARK);
-        service.currentChapter().ifPresent(chapter -> chapterLabel.setText(
-                "현재 여정 · CHAPTER %02d  %s".formatted(chapter.number(), chapter.title())));
-        add(chapterLabel);
+        world = new MapWorld();
+        mapScroll = new JScrollPane(world, JScrollPane.VERTICAL_SCROLLBAR_NEVER,
+                JScrollPane.HORIZONTAL_SCROLLBAR_AS_NEEDED);
+        mapScroll.setBorder(BorderFactory.createEmptyBorder());
+        mapScroll.getViewport().setBackground(new Color(238, 247, 255));
+        mapScroll.getHorizontalScrollBar().setUnitIncrement(100);
+        add(mapScroll, BorderLayout.CENTER);
+        installKeyboardNavigation();
+        updateProgress();
     }
 
-    @Override
-    public void doLayout() {
-        super.doLayout();
-        int[] xs = {150, 415, 680, 945, 1210, 1475};
-        int[] ys = {300, 205, 300, 205, 300, 205};
-        for (int index = 0; index < nodes.size(); index++) {
-            nodes.get(index).setBounds(xs[index] - NODE_SIZE / 2, ys[index] - NODE_SIZE / 2, NODE_SIZE, NODE_SIZE);
-            chapterLabels.get(index).setBounds(xs[index] - 100, ys[index] + 54, 200, 36);
+    private JPanel buildHeading() {
+        JPanel heading = new JPanel(new BorderLayout(20, 0));
+        heading.setOpaque(false);
+        heading.setBorder(BorderFactory.createEmptyBorder(20, 38, 15, 38));
+        JPanel titleBlock = new JPanel();
+        titleBlock.setOpaque(false);
+        titleBlock.setLayout(new javax.swing.BoxLayout(titleBlock, javax.swing.BoxLayout.Y_AXIS));
+        JLabel eyebrow = Theme.label("JAVA QUEST · ADVENTURE MAP", 10, new Color(83, 162, 190));
+        eyebrow.setFont(eyebrow.getFont().deriveFont(Font.BOLD, 10f));
+        titleBlock.add(eyebrow);
+        titleBlock.add(javax.swing.Box.createVerticalStrut(4));
+        JLabel title = Theme.title("기룡이와 떠나는 자바 숲");
+        title.setFont(title.getFont().deriveFont(Font.BOLD, 28f));
+        titleBlock.add(title);
+        titleBlock.add(javax.swing.Box.createVerticalStrut(2));
+        titleBlock.add(Theme.label("스테이지를 클리어하며 다음 구역을 열어 보세요.", 12, Theme.MUTED));
+        heading.add(titleBlock, BorderLayout.WEST);
+
+        JPanel progressCard = new JPanel(new BorderLayout(0, 7));
+        progressCard.setBackground(new Color(255, 255, 255, 235));
+        progressCard.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(new Color(226, 232, 242)),
+                BorderFactory.createEmptyBorder(10, 13, 10, 13)));
+        worldProgress.setFont(new Font("Malgun Gothic", Font.BOLD, 11));
+        worldProgress.setForeground(new Color(92, 106, 132));
+        progressCard.add(worldProgress, BorderLayout.NORTH);
+        javax.swing.JProgressBar bar = new javax.swing.JProgressBar(0, 4);
+        bar.setName("world-progress-bar");
+        bar.setPreferredSize(new Dimension(205, 8));
+        bar.setBorderPainted(false);
+        bar.setForeground(new Color(83, 190, 153));
+        bar.setBackground(new Color(231, 235, 243));
+        progressCard.add(bar, BorderLayout.CENTER);
+        progressCard.putClientProperty("progressBar", bar);
+        heading.add(progressCard, BorderLayout.EAST);
+        return heading;
+    }
+
+    private void installKeyboardNavigation() {
+        getInputMap(WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke("RIGHT"), "nextStage");
+        getInputMap(WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke("DOWN"), "nextStage");
+        getInputMap(WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke("LEFT"), "previousStage");
+        getInputMap(WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke("UP"), "previousStage");
+        getInputMap(WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke("ENTER"), "openStage");
+        getActionMap().put("nextStage", new AbstractAction() {
+            @Override public void actionPerformed(ActionEvent event) { selectStage(selectedStage + 1); }
+        });
+        getActionMap().put("previousStage", new AbstractAction() {
+            @Override public void actionPerformed(ActionEvent event) { selectStage(selectedStage - 1); }
+        });
+        getActionMap().put("openStage", new AbstractAction() {
+            @Override public void actionPerformed(ActionEvent event) { openStage.accept(selectedStage); }
+        });
+    }
+
+    private void selectStage(int number) {
+        selectedStage = Math.max(1, Math.min(4, number));
+        world.updateSelection();
+        world.repaint();
+        int target = Math.max(0, NODE_X[selectedStage - 1] - mapScroll.getViewport().getWidth() / 2);
+        SwingUtilities.invokeLater(() -> mapScroll.getViewport().setViewPosition(
+                new Point(Math.min(target, Math.max(0, WORLD_WIDTH - mapScroll.getViewport().getWidth())), 0)));
+    }
+
+    private void updateProgress() {
+        int done = (service.stars(firstMission()) > 0 ? 1 : 0)
+                + (service.stars(thirdMission()) > 0 ? 1 : 0);
+        worldProgress.setText("이번 월드 진행     " + done + " / 4");
+        Object bar = ((JPanel) worldProgress.getParent()).getClientProperty("progressBar");
+        if (bar instanceof javax.swing.JProgressBar progressBar) {
+            progressBar.setValue(done);
         }
-        int currentIndex = currentChapterIndex();
-        NodeButton current = nodes.get(currentIndex);
-        mascot.setBounds(current.getX() + 55, current.getY() - 55, 66, 66);
-        chapterLabel.setBounds(30, 112, 700, 28);
     }
 
-    private void buildHeader() {
-        JLabel brand = new JLabel("JAVA QUEST");
-        brand.setFont(new Font("Malgun Gothic", Font.BOLD, 23));
-        brand.setForeground(Theme.INK);
-        add(brand);
-        brand.setBounds(30, 24, 220, 34);
-
-        JLabel world = new JLabel("자바 숲을 가로지르는 학습 여정");
-        world.setFont(new Font("Malgun Gothic", Font.BOLD, 18));
-        world.setForeground(Theme.PURPLE_DARK);
-        world.setHorizontalAlignment(SwingConstants.CENTER);
-        add(world);
-        world.setHorizontalAlignment(SwingConstants.LEFT);
-        world.setBounds(30, 67, 500, 30);
-
-        JLabel status = new JLabel("연속 학습 " + service.user().streakDays() + "일     획득 별 " + service.totalStars());
-        status.setFont(new Font("Malgun Gothic", Font.BOLD, 15));
-        status.setForeground(Theme.INK);
-        status.setHorizontalAlignment(SwingConstants.RIGHT);
-        add(status);
-        status.setBounds(1160, 28, 430, 30);
+    private Mission firstMission() {
+        return service.chapters().get(0).missions().get(0);
     }
 
-    private void buildNodes() {
-        for (Chapter chapter : service.chapters()) {
-            boolean unlocked = service.isChapterUnlocked(chapter);
-            boolean completed = service.isChapterComplete(chapter);
-            NodeButton node = new NodeButton(
-                    chapter.number(), chapter.title(), unlocked, completed,
-                    chapter.number() - 1 == currentChapterIndex());
-            node.addActionListener(event -> {
-                if (unlocked) {
-                    openChapter.accept(chapter.number());
-                }
-            });
-            nodes.add(node);
-            add(node);
-            JLabel label = new JLabel("<html><center>CHAPTER %02d<br>%s</center></html>".formatted(chapter.number(), chapter.title()), SwingConstants.CENTER);
-            label.setFont(new Font("Malgun Gothic", Font.BOLD, 12));
-            label.setForeground(unlocked ? Theme.INK : Theme.MUTED);
-            chapterLabels.add(label);
-            add(label);
+    private Mission thirdMission() {
+        return service.chapters().get(0).missions().get(2);
+    }
+
+    private final class MapWorld extends JPanel {
+        private final List<StageNode> nodes = new ArrayList<>();
+        private final MascotMarker mascot = new MascotMarker();
+        private final JLabel speech = new JLabel("개념 카드를 선택 · Enter로 입장", SwingConstants.CENTER);
+
+        MapWorld() {
+            setLayout(null);
+            setPreferredSize(new Dimension(WORLD_WIDTH, WORLD_HEIGHT));
+            setMinimumSize(new Dimension(WORLD_WIDTH, WORLD_HEIGHT));
+            setOpaque(true);
+            setFocusable(true);
+            add(mascot);
+            speech.setOpaque(true);
+            speech.setBackground(Color.WHITE);
+            speech.setForeground(new Color(71, 83, 109));
+            speech.setFont(new Font("Malgun Gothic", Font.BOLD, 11));
+            speech.setBorder(BorderFactory.createCompoundBorder(
+                    BorderFactory.createLineBorder(new Color(229, 233, 241)),
+                    BorderFactory.createEmptyBorder(7, 10, 7, 10)));
+            add(speech);
+            for (int stage = 1; stage <= 4; stage++) {
+                StageNode node = new StageNode(stage);
+                final int number = stage;
+                node.addActionListener(event -> {
+                    selectStage(number);
+                    openStage.accept(number);
+                });
+                nodes.add(node);
+                add(node);
+                JLabel tag = new JLabel("STAGE %02d%s".formatted(stage, stage == 4 ? " · BOSS" : ""), SwingConstants.CENTER);
+                tag.setFont(new Font("Malgun Gothic", Font.BOLD, 9));
+                tag.setForeground(new Color(116, 128, 151));
+                add(tag);
+                JLabel title = new JLabel(TITLES[stage - 1], SwingConstants.CENTER);
+                title.setFont(new Font("Malgun Gothic", Font.BOLD, 13));
+                title.setForeground(new Color(35, 50, 82));
+                add(title);
+                JLabel subtitle = new JLabel(SUBTITLES[stage - 1], SwingConstants.CENTER);
+                subtitle.setFont(new Font("Malgun Gothic", Font.PLAIN, 10));
+                subtitle.setForeground(new Color(95, 109, 135));
+                add(subtitle);
+            }
+        }
+
+        void updateSelection() {
+            speech.setText(TITLES[selectedStage - 1] + " 선택 · Enter로 입장");
+            revalidate();
+            repaint();
+        }
+
+        @Override
+        public void doLayout() {
+            for (int index = 0; index < nodes.size(); index++) {
+                int x = NODE_X[index];
+                int y = NODE_Y[index];
+                nodes.get(index).setBounds(x - 44, y - 44, 88, 88);
+                getComponent(3 + index * 4).setBounds(x - 92, y + 50, 184, 18);
+                getComponent(4 + index * 4).setBounds(x - 92, y + 67, 184, 22);
+                getComponent(5 + index * 4).setBounds(x - 108, y + 87, 216, 20);
+            }
+            int mascotX = selectedStage == 4 ? NODE_X[3] - 145 : NODE_X[selectedStage - 1] + 63;
+            int mascotY = NODE_Y[selectedStage - 1] - 116;
+            mascot.setBounds(mascotX, mascotY, 76, 125);
+            speech.setBounds(mascotX - 98, mascotY - 29, 190, 31);
+        }
+
+        @Override
+        protected void paintComponent(Graphics graphics) {
+            super.paintComponent(graphics);
+            Graphics2D g = (Graphics2D) graphics.create();
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g.setPaint(new java.awt.GradientPaint(0, 0, new Color(244, 250, 255), 0, WORLD_HEIGHT, new Color(232, 246, 255)));
+            g.fillRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
+            paintHorizon(g);
+            paintTrail(g);
+            paintLandscape(g);
+            g.setColor(new Color(255, 255, 255, 225));
+            g.fillRoundRect(660, WORLD_HEIGHT - 43, 520, 27, 13, 13);
+            g.setColor(new Color(82, 98, 124));
+            g.setFont(new Font("Malgun Gothic", Font.BOLD, 10));
+            g.drawString("스테이지 선택    ←  →    선택 후 입장    ENTER", 805, WORLD_HEIGHT - 25);
+            g.dispose();
+        }
+
+        private void paintHorizon(Graphics2D g) {
+            g.setColor(new Color(255, 231, 165));
+            g.fillOval(1070, 35, 102, 102);
+            g.setColor(new Color(255, 231, 165, 62));
+            g.fillOval(1048, 13, 146, 146);
+            drawMountain(g, 80, 120, 410, 300, new Color(217, 230, 249));
+            drawMountain(g, 670, 105, 510, 320, new Color(211, 224, 247));
+            drawMountain(g, 1330, 126, 400, 280, new Color(224, 232, 250));
+            g.setColor(new Color(255, 255, 255, 165));
+            for (int x : new int[]{270, 825, 1430}) {
+                g.fillOval(x, 94, 82, 25);
+                g.fillOval(x + 28, 78, 72, 41);
+                g.fillOval(x + 63, 96, 70, 23);
+            }
+        }
+
+        private void drawMountain(Graphics2D g, int x, int y, int width, int height, Color color) {
+            GeneralPath mountain = new GeneralPath();
+            mountain.moveTo(x, y + height);
+            mountain.lineTo(x + width * .1, y + height * .48);
+            mountain.lineTo(x + width * .27, y + height * .67);
+            mountain.lineTo(x + width * .49, y);
+            mountain.lineTo(x + width * .67, y + height * .58);
+            mountain.lineTo(x + width * .79, y + height * .4);
+            mountain.lineTo(x + width, y + height);
+            mountain.closePath();
+            g.setColor(color);
+            g.fill(mountain);
+        }
+
+        private void paintTrail(Graphics2D g) {
+            GeneralPath path = new GeneralPath();
+            path.moveTo(NODE_X[0], NODE_Y[0]);
+            path.curveTo(400, 350, 450, 215, NODE_X[1], NODE_Y[1]);
+            path.curveTo(860, 190, 940, 210, NODE_X[2], NODE_Y[2]);
+            path.curveTo(1320, 395, 1395, 205, NODE_X[3], NODE_Y[3]);
+            g.setStroke(new BasicStroke(24, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND, 10, new float[]{3, 2}, 0));
+            g.setColor(new Color(103, 189, 126, 130));
+            g.draw(path);
+            g.setStroke(new BasicStroke(7, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND, 10, new float[]{2, 3}, 0));
+            g.setColor(new Color(255, 255, 255, 225));
+            g.draw(path);
+        }
+
+        private void paintLandscape(Graphics2D g) {
+            GeneralPath hill = new GeneralPath();
+            hill.moveTo(0, 366);
+            hill.curveTo(340, 275, 480, 441, 825, 366);
+            hill.curveTo(1120, 295, 1380, 425, 1840, 335);
+            hill.lineTo(1840, WORLD_HEIGHT);
+            hill.lineTo(0, WORLD_HEIGHT);
+            hill.closePath();
+            g.setPaint(new java.awt.GradientPaint(0, 360, new Color(155, 220, 151), 0, WORLD_HEIGHT, new Color(98, 185, 128)));
+            g.fill(hill);
+            g.setColor(new Color(255, 255, 255, 48));
+            g.setStroke(new BasicStroke(4));
+            g.drawArc(30, 360, 1780, 180, 0, 180);
+            g.setColor(new Color(115, 210, 225, 205));
+            GeneralPath river = new GeneralPath();
+            river.moveTo(0, 465);
+            river.curveTo(320, 430, 470, 502, 770, 463);
+            river.curveTo(1110, 420, 1330, 494, 1840, 450);
+            river.lineTo(1840, 520);
+            river.lineTo(0, 520);
+            river.closePath();
+            g.fill(river);
         }
     }
 
-    private int currentChapterIndex() {
-        return service.currentChapter().map(chapter -> chapter.number() - 1).orElse(0);
-    }
+    private final class StageNode extends JButton {
+        private final int number;
 
-    @Override
-    protected void paintComponent(Graphics graphics) {
-        super.paintComponent(graphics);
-        Graphics2D g = (Graphics2D) graphics.create();
-        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        g.setPaint(new java.awt.GradientPaint(0, 0, new Color(238, 249, 255), 0, MAP_HEIGHT, new Color(245, 250, 242)));
-        g.fillRect(0, 0, MAP_WIDTH, MAP_HEIGHT);
-        paintSkyDecorations(g, 0);
-        paintTrail(g, 0);
-        paintGroundDecorations(g, 0);
-        g.dispose();
-    }
-
-    private void paintSkyDecorations(Graphics2D g, int x) {
-        g.setColor(new Color(255, 226, 147));
-        g.fillOval(x + 1370, 68, 76, 76);
-        g.setColor(new Color(255, 239, 188, 110));
-        g.fillOval(x + 1354, 52, 108, 108);
-        g.setColor(new Color(228, 239, 255));
-        for (int cloudX : new int[]{250, 735, 1260}) {
-            g.fillOval(cloudX, 137, 76, 26);
-            g.fillOval(cloudX + 30, 124, 70, 42);
-            g.fillOval(cloudX + 67, 140, 66, 23);
-        }
-        g.setColor(new Color(228, 244, 255));
-        g.fillRoundRect(24, 120, 705, 42, 20, 20);
-        g.setColor(new Color(65, 150, 190));
-        g.setFont(new Font("Malgun Gothic", Font.BOLD, 14));
-        g.drawString("방향키 또는 스크롤로 챕터를 살펴보세요. 열린 챕터를 누르면 네 가지 미션이 시작돼요.", 44, 146);
-    }
-
-    private void paintTrail(Graphics2D g, int x) {
-        int[] xs = {150, 415, 680, 945, 1210, 1475};
-        int[] ys = {300, 205, 300, 205, 300, 205};
-        GeneralPath path = new GeneralPath();
-        path.moveTo(x + xs[0], ys[0]);
-        for (int index = 1; index < xs.length; index++) {
-            int previousX = x + xs[index - 1];
-            int previousY = ys[index - 1];
-            int nextX = x + xs[index];
-            int nextY = ys[index];
-            path.curveTo(previousX, previousY + 66, nextX, nextY - 66, nextX, nextY);
-        }
-        g.setStroke(new BasicStroke(28, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-        g.setColor(new Color(215, 234, 247));
-        g.draw(path);
-        g.setStroke(new BasicStroke(13, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-        g.setColor(Color.WHITE);
-        g.draw(path);
-    }
-
-    private void paintGroundDecorations(Graphics2D g, int x) {
-        g.setColor(new Color(204, 239, 198));
-        g.fillOval(x + 30, 418, 380, 115);
-        g.fillOval(x + 430, 433, 420, 105);
-        g.fillOval(x + 885, 414, 430, 125);
-        g.fillOval(x + 1260, 432, 350, 105);
-        g.setColor(new Color(99, 185, 102));
-        drawTree(g, x + 330, 408);
-        drawTree(g, x + 790, 431);
-        drawTree(g, x + 1330, 411);
-        g.setColor(new Color(255, 207, 73));
-        g.fillOval(x + 535, 366, 18, 18);
-        g.fillOval(x + 550, 358, 18, 18);
-        g.fillOval(x + 1100, 361, 20, 20);
-    }
-
-    private void drawTree(Graphics2D g, int x, int y) {
-        g.setColor(new Color(122, 82, 48));
-        g.fillRoundRect(x + 19, y + 33, 11, 25, 6, 6);
-        g.setColor(new Color(80, 174, 101));
-        g.fillOval(x, y, 50, 52);
-        g.setColor(new Color(117, 203, 120));
-        g.fillOval(x + 9, y + 6, 20, 22);
-    }
-
-    private static final class NodeButton extends JButton {
-        private final int chapterNumber;
-        private final String chapterTitle;
-        private final boolean unlocked;
-        private final boolean completed;
-        private final boolean current;
-
-        NodeButton(int chapterNumber, String chapterTitle, boolean unlocked, boolean completed, boolean current) {
-            this.chapterNumber = chapterNumber;
-            this.chapterTitle = chapterTitle;
-            this.unlocked = unlocked;
-            this.completed = completed;
-            this.current = current;
-            setToolTipText("Chapter %02d. %s".formatted(chapterNumber, chapterTitle));
+        StageNode(int number) {
+            this.number = number;
+            setToolTipText(TITLES[number - 1] + " · " + SUBTITLES[number - 1]);
             setContentAreaFilled(false);
             setBorderPainted(false);
             setFocusPainted(false);
@@ -217,40 +312,56 @@ final class JourneyMapPanel extends JPanel {
         protected void paintComponent(Graphics graphics) {
             Graphics2D g = (Graphics2D) graphics.create();
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            int size = Math.min(getWidth(), getHeight()) - 8;
-            int x = (getWidth() - size) / 2;
-            int y = (getHeight() - size) / 2;
-            Color fill = !unlocked ? new Color(204, 211, 218) : completed ? Theme.GREEN : Theme.PURPLE;
-            Color shadow = !unlocked ? new Color(172, 181, 191) : completed ? new Color(27, 135, 80) : Theme.PURPLE_DARK;
-            if (current) {
-                g.setColor(new Color(255, 206, 56));
-                g.fillOval(x - 7, y - 7, size + 14, size + 14);
+            int stars = number == 1 ? service.stars(firstMission()) : number == 3 ? service.stars(thirdMission()) : 0;
+            boolean locked = number == 2 || number == 4;
+            boolean demo = number == 3;
+            boolean selected = number == selectedStage;
+            Color face = locked ? new Color(218, 224, 234) : stars > 0 ? new Color(66, 190, 131)
+                    : demo ? new Color(48, 180, 217) : new Color(112, 86, 217);
+            Color shade = locked ? new Color(183, 191, 204) : stars > 0 ? new Color(37, 136, 91)
+                    : demo ? new Color(22, 130, 167) : new Color(79, 64, 167);
+            if (selected) {
+                g.setColor(new Color(255, 211, 107, 110));
+                g.fillRoundRect(1, 1, 86, 86, 33, 33);
             }
-            g.setColor(shadow);
-            g.fillOval(x, y + 6, size, size);
-            g.setColor(fill);
-            g.fillOval(x, y, size, size);
+            g.setColor(shade);
+            g.fillRoundRect(7, 9, 74, 74, 28, 28);
+            g.setColor(face);
+            g.fillRoundRect(7, 3, 74, 74, 28, 28);
             g.setColor(Color.WHITE);
-            g.setFont(new Font("Malgun Gothic", Font.BOLD, 22));
-            String text = unlocked ? (completed ? "★" : String.valueOf(chapterNumber)) : "🔒";
-            int textWidth = g.getFontMetrics().stringWidth(text);
-            g.drawString(text, getWidth() / 2 - textWidth / 2, getHeight() / 2 + 8);
+            g.setStroke(new BasicStroke(5));
+            g.drawRoundRect(8, 4, 72, 72, 27, 27);
+            if (locked) {
+                g.setColor(new Color(153, 163, 178));
+                g.setStroke(new BasicStroke(5));
+                g.drawRoundRect(33, 31, 23, 19, 7, 7);
+                g.drawArc(37, 20, 16, 23, 0, 180);
+            } else {
+                g.setFont(new Font("Malgun Gothic", Font.BOLD, 29));
+                String icon = stars > 0 ? "✓" : ICONS[number - 1];
+                int width = g.getFontMetrics().stringWidth(icon);
+                g.drawString(icon, 44 - width / 2, 52);
+            }
+            if (stars > 0) {
+                g.setColor(new Color(255, 211, 107));
+                g.fillRoundRect(56, -1, 36, 20, 11, 11);
+                g.setColor(new Color(127, 82, 20));
+                g.setFont(new Font("Malgun Gothic", Font.BOLD, 10));
+                g.drawString("★".repeat(Math.min(stars, 3)), 61, 13);
+            }
             g.dispose();
         }
     }
 
     private static final class MascotMarker extends JPanel {
-        MascotMarker() {
-            setOpaque(false);
-        }
+        MascotMarker() { setOpaque(false); }
 
         @Override
         protected void paintComponent(Graphics graphics) {
             Graphics2D g = (Graphics2D) graphics.create();
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            g.setColor(Color.WHITE);
-            g.fillOval(2, 5, 62, 62);
-            Theme.drawGiryong(g, 3, 0, 60, 70);
+            g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+            Theme.drawGiryong(g, 0, 0, getWidth(), getHeight());
             g.dispose();
         }
     }

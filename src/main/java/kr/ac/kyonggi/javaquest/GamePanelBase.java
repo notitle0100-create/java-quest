@@ -32,13 +32,13 @@ abstract class GamePanelBase extends JPanel {
     protected void addGameHeader(String instruction) {
         JPanel header = new JPanel(new BorderLayout(14, 0));
         header.setOpaque(false);
-        JButton back = Theme.ghostButton("‹ 미션 목록");
-        back.addActionListener(event -> frame.showChapter(mission.chapterNumber()));
+        JButton back = Theme.ghostButton("← 월드맵");
+        back.addActionListener(event -> frame.showMap());
         header.add(back, BorderLayout.WEST);
         JPanel words = new JPanel();
         words.setOpaque(false);
         words.setLayout(new BoxLayout(words, BoxLayout.Y_AXIS));
-        JLabel overline = Theme.label("CHAPTER %02d · 미션 %d".formatted(mission.chapterNumber(), mission.number()), 13, Theme.PURPLE);
+        JLabel overline = Theme.label("JAVA FOREST · STAGE %02d".formatted(mission.number()), 13, Theme.PURPLE);
         overline.setAlignmentX(Component.LEFT_ALIGNMENT);
         words.add(overline);
         words.add(Box.createVerticalStrut(3));

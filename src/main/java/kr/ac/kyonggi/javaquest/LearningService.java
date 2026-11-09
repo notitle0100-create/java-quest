@@ -169,21 +169,9 @@ public final class LearningService {
         saveLocalProgress();
     }
 
-    public void resetToDemoState() {
+    public void resetProgress() {
         progress.clear();
         records.clear();
-        seedDemoProgress();
-    }
-
-    public void seedDemoProgress() {
-        // Mirrors the screen proposal: chapters 1–2 finished and methods 1–2 finished.
-        for (Chapter chapter : chapters) {
-            for (Mission mission : chapter.missions()) {
-                if (chapter.number() < 3 || (chapter.number() == 3 && mission.number() < 3)) {
-                    progress.markCompleted(mission, 3);
-                }
-            }
-        }
         saveLocalProgress();
     }
 

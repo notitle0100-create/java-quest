@@ -5,8 +5,9 @@ import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
-import java.awt.GridLayout;
+import java.awt.Font;
 import java.awt.Insets;
+import java.util.List;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
@@ -15,203 +16,221 @@ import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
-import javax.swing.JProgressBar;
 import javax.swing.JScrollPane;
 import javax.swing.SwingConstants;
+import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 import javax.swing.plaf.basic.BasicButtonUI;
 
-/** Main window and navigation between the learning journey, missions and games. */
+/** Main window styled and navigated like the browser demo, implemented with Swing. */
 public final class JavaQuestFrame extends JFrame {
-    private enum Nav { HOME, MAP, COLLECTION, SETTINGS }
+    private enum Nav { MAP, COLLECTION, CHARACTER }
 
     private final LearningService service;
     private final JPanel shell = new JPanel(new BorderLayout());
-    private final JPanel sidebar = new JPanel();
+    private final JPanel topBar = new JPanel(new BorderLayout());
     private final JPanel pageHost = new JPanel(new BorderLayout());
-    private Nav selectedNav = Nav.HOME;
+    private final JPanel bottomNav = new JPanel(new FlowLayout(FlowLayout.CENTER, 12, 0));
+    private JLabel pointValue;
+    private Nav selectedNav = Nav.MAP;
     private GamePanelBase activeGame;
     private Timer damageFlashTimer;
 
     public JavaQuestFrame(LearningService service) {
-        super("JAVA QUEST | 기룡이와 함께하는 Java 학습");
+        super("JAVA QUEST — 기룡이의 자바 월드");
         this.service = service;
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setMinimumSize(new Dimension(980, 680));
-        setSize(1180, 760);
+        setSize(1280, 800);
         setLocationByPlatform(true);
 
         shell.setBackground(Theme.BACKGROUND);
-        sidebar.setPreferredSize(new Dimension(218, 1));
-        sidebar.setBackground(new Color(35, 31, 63));
-        shell.add(sidebar, BorderLayout.WEST);
+        shell.add(buildTopBar(), BorderLayout.NORTH);
         pageHost.setBackground(Theme.BACKGROUND);
         shell.add(pageHost, BorderLayout.CENTER);
+        shell.add(buildBottomNav(), BorderLayout.SOUTH);
         setContentPane(shell);
-        showHome();
+        showMap();
     }
 
-    void showHome() {
-        leaveGame();
-        selectedNav = Nav.HOME;
-        JPanel page = page();
-        page.add(topBar("홈", "오늘의 학습 여정을 이어가 볼까요?"));
-        page.add(Box.createVerticalStrut(14));
+    private JPanel buildTopBar() {
+        topBar.setBackground(Color.WHITE);
+        topBar.setPreferredSize(new Dimension(1000, 76));
+        topBar.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(0, 0, 1, 0, new Color(229, 234, 243)),
+                BorderFactory.createEmptyBorder(0, 38, 0, 38)));
 
-        Chapter current = service.currentChapter().orElseThrow();
-        JPanel hero = Theme.card();
-        hero.setLayout(new BorderLayout(18, 0));
-        hero.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(new Color(219, 214, 255)), Theme.padding(25, 28, 25, 28)));
+        JButton brand = new JButton();
+        brand.setUI(new BasicButtonUI());
+        brand.setOpaque(false);
+        brand.setContentAreaFilled(false);
+        brand.setBorderPainted(false);
+        brand.setFocusPainted(false);
+        brand.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
+        JPanel brandContent = new JPanel(new FlowLayout(FlowLayout.LEFT, 11, 0));
+        brandContent.setOpaque(false);
+        JLabel mark = new JLabel("JQ", SwingConstants.CENTER);
+        mark.setPreferredSize(new Dimension(42, 42));
+        mark.setOpaque(true);
+        mark.setBackground(Theme.PURPLE);
+        mark.setForeground(Color.WHITE);
+        mark.setFont(new Font("Malgun Gothic", Font.BOLD, 19));
+        mark.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(new Color(79, 63, 175), 1),
+                BorderFactory.createEmptyBorder(0, 0, 2, 0)));
+        JPanel brandWords = new JPanel();
+        brandWords.setOpaque(false);
+        brandWords.setLayout(new BoxLayout(brandWords, BoxLayout.Y_AXIS));
+        JLabel name = Theme.label("JAVA QUEST", 15, Theme.INK);
+        name.setFont(new Font("Malgun Gothic", Font.BOLD, 15));
+        JLabel tagline = Theme.label("GIRYONG WORLD", 8, new Color(151, 161, 179));
+        tagline.setFont(new Font("Malgun Gothic", Font.BOLD, 8));
+        brandWords.add(name);
+        brandWords.add(Box.createVerticalStrut(4));
+        brandWords.add(tagline);
+        brandContent.add(mark);
+        brandContent.add(brandWords);
+        brand.add(brandContent);
+        brand.addActionListener(event -> showMap());
+        topBar.add(brand, BorderLayout.WEST);
+
+        JLabel world = Theme.label("●  자바 숲     /     월드 01", 13, new Color(72, 86, 115));
+        world.setFont(new Font("Malgun Gothic", Font.BOLD, 13));
+        world.setHorizontalAlignment(SwingConstants.CENTER);
+        topBar.add(world, BorderLayout.CENTER);
+
+        JPanel status = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+        status.setOpaque(false);
+        status.add(statusPill("♨", Integer.toString(service.user().streakDays()), "연속 학습", new Color(247, 131, 102)));
+        status.add(statusPill("★", Integer.toString(growthPoints()), "성장 포인트", new Color(239, 173, 39)));
+        JButton profile = new JButton(service.user().nickname().substring(0, 1));
+        profile.setFont(new Font("Malgun Gothic", Font.BOLD, 14));
+        profile.setForeground(Color.WHITE);
+        profile.setBackground(new Color(80, 188, 148));
+        profile.setBorderPainted(false);
+        profile.setFocusPainted(false);
+        profile.setPreferredSize(new Dimension(40, 40));
+        status.add(profile);
+        topBar.add(status, BorderLayout.EAST);
+        refreshPointValue();
+        return topBar;
+    }
+
+    private JPanel statusPill(String icon, String value, String label, Color iconColor) {
+        JPanel pill = new JPanel(new BorderLayout(5, 0));
+        pill.setBackground(Color.WHITE);
+        pill.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(new Color(229, 234, 243)),
+                BorderFactory.createEmptyBorder(4, 9, 4, 9)));
+        JLabel mark = Theme.label(icon, 18, iconColor);
+        pill.add(mark, BorderLayout.WEST);
         JPanel words = new JPanel();
         words.setOpaque(false);
         words.setLayout(new BoxLayout(words, BoxLayout.Y_AXIS));
-        words.add(Theme.label("반가워요, " + service.user().nickname() + "!", 16, Theme.PURPLE_DARK));
-        words.add(Box.createVerticalStrut(8));
-        words.add(Theme.title("Chapter %02d. %s".formatted(current.number(), current.title())));
-        words.add(Box.createVerticalStrut(6));
-        words.add(Theme.label(current.summary(), 15, Theme.MUTED));
-        words.add(Box.createVerticalStrut(18));
-        JButton continueButton = Theme.button("이어서 학습하기");
-        continueButton.addActionListener(event -> showChapter(current.number()));
-        continueButton.setAlignmentX(Component.LEFT_ALIGNMENT);
-        words.add(continueButton);
-        hero.add(words, BorderLayout.CENTER);
-        hero.add(new Theme.Mascot(), BorderLayout.EAST);
-        page.add(hero);
-        page.add(Box.createVerticalStrut(20));
+        JLabel valueLabel = Theme.label(value, 13, Theme.INK);
+        valueLabel.setFont(new Font("Malgun Gothic", Font.BOLD, 13));
+        if (label.equals("성장 포인트")) pointValue = valueLabel;
+        words.add(valueLabel);
+        JLabel caption = Theme.label(label, 9, new Color(135, 146, 166));
+        words.add(caption);
+        pill.add(words, BorderLayout.CENTER);
+        return pill;
+    }
 
-        JPanel metrics = new JPanel(new GridLayout(1, 3, 14, 0));
-        metrics.setOpaque(false);
-        metrics.add(metricCard("오늘의 연속 학습", service.user().streakDays() + "일째", "DAY " + service.user().streakDays(), Theme.PURPLE));
-        metrics.add(metricCard("최근 정답률", service.completedMissionCount() == 0 ? "0%" : "86%", "기록을 쌓아 보세요", Theme.GREEN));
-        metrics.add(metricCard("획득 별", service.totalStars() + "개", "다음 별까지 한 걸음", Theme.YELLOW));
-        page.add(metrics);
-        page.add(Box.createVerticalStrut(20));
+    private JPanel buildBottomNav() {
+        bottomNav.setBackground(Color.WHITE);
+        bottomNav.setPreferredSize(new Dimension(1000, 66));
+        bottomNav.setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, new Color(229, 234, 243)));
+        bottomNav.add(navButton("⌖   월드맵", Nav.MAP, this::showMap));
+        bottomNav.add(navButton("▣   도감", Nav.COLLECTION, this::showCollection));
+        bottomNav.add(navButton("♧   기룡이", Nav.CHARACTER, this::showCharacter));
+        return bottomNav;
+    }
 
-        JPanel goal = Theme.card();
-        goal.setLayout(new BorderLayout(14, 0));
-        JPanel goalText = new JPanel();
-        goalText.setOpaque(false);
-        goalText.setLayout(new BoxLayout(goalText, BoxLayout.Y_AXIS));
-        goalText.add(Theme.heading("오늘의 목표"));
-        goalText.add(Box.createVerticalStrut(6));
-        goalText.add(Theme.label("미션 4개를 완료하면 다음 챕터가 열려요.", 14, Theme.MUTED));
-        goal.add(goalText, BorderLayout.CENTER);
-        JLabel state = Theme.label(service.completedCount(current) + " / 4 완료", 16, Theme.PURPLE);
-        state.setHorizontalAlignment(SwingConstants.RIGHT);
-        goal.add(state, BorderLayout.EAST);
-        page.add(goal);
-        display(page);
+    private JButton navButton(String text, Nav nav, Runnable action) {
+        JButton button = new JButton(text);
+        button.setName("nav-" + nav.name().toLowerCase());
+        button.setFont(new Font("Malgun Gothic", Font.BOLD, 12));
+        button.setForeground(nav == selectedNav ? Theme.PURPLE : new Color(140, 150, 170));
+        button.setBackground(Color.WHITE);
+        button.setOpaque(true);
+        button.setUI(new BasicButtonUI());
+        button.setContentAreaFilled(true);
+        button.setBorderPainted(false);
+        button.setFocusPainted(false);
+        button.setPreferredSize(new Dimension(112, 64));
+        button.setMargin(new Insets(0, 0, 0, 0));
+        button.addActionListener(event -> action.run());
+        return button;
+    }
+
+    void showHome() {
+        showMap();
     }
 
     void showMap() {
         leaveGame();
         selectedNav = Nav.MAP;
-        JPanel page = page();
-        JourneyMapPanel journey = new JourneyMapPanel(service, this::showChapter);
-        JScrollPane mapScroll = new JScrollPane(journey,
-                JScrollPane.VERTICAL_SCROLLBAR_NEVER, JScrollPane.HORIZONTAL_SCROLLBAR_AS_NEEDED);
-        mapScroll.setBorder(BorderFactory.createEmptyBorder());
-        mapScroll.setPreferredSize(new Dimension(900, 540));
-        mapScroll.getViewport().setBackground(new Color(248, 251, 255));
-        mapScroll.getHorizontalScrollBar().setUnitIncrement(70);
-        page.add(mapScroll);
-        display(page);
+        setChromeVisible(true);
+        refreshNav();
+        JourneyMapPanel map = new JourneyMapPanel(service, this::openStage);
+        displayPanel(map, false);
+        SwingUtilities.invokeLater(map::requestFocusInWindow);
+    }
+
+    private void openStage(int stageNumber) {
+        if (stageNumber == 1 || stageNumber == 3) {
+            Chapter world = service.chapters().get(0);
+            showGame(world.missions().get(stageNumber - 1));
+            return;
+        }
+        String title = stageNumber == 2 ? "2단계 · 코드 오류 찾기" : "4단계 · 손코딩 보스";
+        JOptionPane.showMessageDialog(this,
+                "이 스테이지 화면은 팀에서 함께 구현 중이에요.\n현재 시연에서는 개념 카드와 내려오는 정답을 플레이할 수 있어요.",
+                title, JOptionPane.INFORMATION_MESSAGE);
     }
 
     void showCollection() {
         leaveGame();
         selectedNav = Nav.COLLECTION;
-        JPanel page = page();
-        page.add(topBar("도감", "완료한 미션과 얻은 별을 모아 봐요."));
-        page.add(Box.createVerticalStrut(16));
-
-        boolean hasCollection = false;
-        for (Chapter chapter : service.chapters()) {
-            for (Mission mission : chapter.missions()) {
-                if (!service.isCompleted(mission)) {
-                    continue;
-                }
-                hasCollection = true;
-                JPanel item = Theme.card();
-                item.setLayout(new BorderLayout(12, 0));
-                item.add(Theme.label("CH%02d · %s".formatted(chapter.number(), mission.type().title()), 16, Theme.INK), BorderLayout.CENTER);
-                item.add(Theme.label(stars(service.stars(mission)), 18, Theme.YELLOW), BorderLayout.EAST);
-                page.add(item);
-                page.add(Box.createVerticalStrut(8));
-            }
+        setChromeVisible(true);
+        refreshNav();
+        JPanel page = contentPage("기룡이 도감", "클리어한 미션에서 얻은 별을 모아 봐요.");
+        for (Mission mission : playableMissions()) {
+            JPanel item = Theme.card();
+            item.setLayout(new BorderLayout(12, 0));
+            item.add(Theme.label("STAGE %02d · %s".formatted(mission.number(), mission.type().title()), 15, Theme.INK), BorderLayout.CENTER);
+            item.add(Theme.label(starText(service.stars(mission)), 18, Theme.YELLOW), BorderLayout.EAST);
+            page.add(item);
+            page.add(Box.createVerticalStrut(10));
         }
-        if (!hasCollection) {
-            page.add(Theme.label("아직 모은 기록이 없어요. 첫 미션을 시작해 보세요!", 16, Theme.MUTED));
-        }
-        display(page);
+        displayPanel(page, true);
     }
 
-    void showSettings() {
+    void showCharacter() {
         leaveGame();
-        selectedNav = Nav.SETTINGS;
-        JPanel page = page();
-        page.add(topBar("설정", "학습 데이터와 데모 상태를 관리합니다."));
-        page.add(Box.createVerticalStrut(16));
-        JPanel setting = Theme.card();
-        setting.setLayout(new BoxLayout(setting, BoxLayout.Y_AXIS));
-        setting.add(Theme.heading("데모 진행 상태 초기화"));
-        setting.add(Box.createVerticalStrut(7));
-        setting.add(Theme.label("챕터 1·2 완료, 메소드 2/4 완료 상태로 되돌립니다.", 14, Theme.MUTED));
-        setting.add(Box.createVerticalStrut(15));
-        JButton reset = Theme.ghostButton("데모 상태로 초기화");
-        reset.setAlignmentX(Component.LEFT_ALIGNMENT);
-        reset.addActionListener(event -> {
-            int answer = JOptionPane.showConfirmDialog(this, "현재 진행 상태를 데모 상태로 되돌릴까요?", "초기화 확인", JOptionPane.YES_NO_OPTION);
-            if (answer == JOptionPane.YES_OPTION) {
-                service.resetToDemoState();
-                showSettings();
-            }
-        });
-        setting.add(reset);
-        page.add(setting);
-        display(page);
+        selectedNav = Nav.CHARACTER;
+        setChromeVisible(true);
+        refreshNav();
+        JPanel page = contentPage("기룡이 성장", "미션을 완료하고 성장 포인트를 모아 기룡이와 친해져 보세요.");
+        JPanel card = Theme.card();
+        card.setLayout(new BorderLayout(20, 0));
+        card.add(new Theme.Mascot(), BorderLayout.WEST);
+        JPanel details = new JPanel();
+        details.setOpaque(false);
+        details.setLayout(new BoxLayout(details, BoxLayout.Y_AXIS));
+        details.add(Theme.heading(service.user().nickname() + "와 함께 모험 중!") );
+        details.add(Box.createVerticalStrut(12));
+        details.add(Theme.label("성장 포인트   " + growthPoints() + "점", 16, Theme.PURPLE));
+        details.add(Box.createVerticalStrut(6));
+        details.add(Theme.label("획득한 별   " + service.totalStars() + "개", 14, Theme.YELLOW));
+        card.add(details, BorderLayout.CENTER);
+        page.add(card);
+        displayPanel(page, true);
     }
 
     void showChapter(int chapterNumber) {
-        leaveGame();
-        selectedNav = Nav.MAP;
-        Chapter chapter = service.chapters().stream()
-                .filter(item -> item.number() == chapterNumber)
-                .findFirst()
-                .orElseThrow();
-        if (!service.isChapterUnlocked(chapter)) {
-            showMap();
-            return;
-        }
-        JPanel page = page();
-        JPanel top = new JPanel(new BorderLayout());
-        top.setOpaque(false);
-        JButton back = Theme.ghostButton("‹ 학습 여정");
-        back.addActionListener(event -> showMap());
-        top.add(back, BorderLayout.WEST);
-        JPanel labels = new JPanel();
-        labels.setOpaque(false);
-        labels.setLayout(new BoxLayout(labels, BoxLayout.Y_AXIS));
-        JLabel overline = Theme.label("CHAPTER %02d".formatted(chapter.number()), 13, Theme.PURPLE);
-        overline.setAlignmentX(Component.LEFT_ALIGNMENT);
-        labels.add(overline);
-        labels.add(Box.createVerticalStrut(4));
-        labels.add(Theme.title(chapter.title() + " 미션"));
-        labels.add(Box.createVerticalStrut(4));
-        labels.add(Theme.label(chapter.summary(), 14, Theme.MUTED));
-        top.add(labels, BorderLayout.CENTER);
-        JLabel status = Theme.label(service.completedCount(chapter) + " / 4 완료", 16, Theme.PURPLE);
-        top.add(status, BorderLayout.EAST);
-        page.add(top);
-        page.add(Box.createVerticalStrut(20));
-
-        for (Mission mission : chapter.missions()) {
-            page.add(missionCard(mission));
-            page.add(Box.createVerticalStrut(10));
-        }
-        display(page);
+        showMap();
     }
 
     void showGame(Mission mission) {
@@ -227,13 +246,14 @@ public final class JavaQuestFrame extends JFrame {
             case BUG_HUNTER -> new BugHunterGamePanel(this, service, mission);
         };
         selectedNav = Nav.MAP;
-        display(activeGame);
+        refreshNav();
+        boolean fullScreenGame = mission.type() == GameType.STACK;
+        setChromeVisible(!fullScreenGame);
+        displayPanel(activeGame, true);
     }
 
     void flashDamage() {
-        if (damageFlashTimer != null) {
-            damageFlashTimer.stop();
-        }
+        if (damageFlashTimer != null) damageFlashTimer.stop();
         shell.setBorder(BorderFactory.createLineBorder(new Color(237, 75, 75), 7));
         damageFlashTimer = new Timer(420, event -> {
             shell.setBorder(null);
@@ -243,152 +263,67 @@ public final class JavaQuestFrame extends JFrame {
         damageFlashTimer.start();
     }
 
-    private JPanel missionCard(Mission mission) {
-        JPanel card = Theme.card();
-        card.setLayout(new BorderLayout(16, 0));
-        String number = "%02d".formatted(mission.number());
-        JLabel order = Theme.label(number, 25, service.isMissionUnlocked(mission) ? Theme.PURPLE : Theme.MUTED);
-        card.add(order, BorderLayout.WEST);
-
-        JPanel text = new JPanel();
-        text.setOpaque(false);
-        text.setLayout(new BoxLayout(text, BoxLayout.Y_AXIS));
-        text.add(Theme.heading(mission.type().title()));
-        text.add(Box.createVerticalStrut(4));
-        text.add(Theme.label(mission.type().description(), 14, Theme.MUTED));
-        if (service.isCompleted(mission)) {
-            text.add(Box.createVerticalStrut(6));
-            text.add(Theme.label(stars(service.stars(mission)) + " 획득", 13, Theme.YELLOW));
-        }
-        card.add(text, BorderLayout.CENTER);
-
-        if (service.isMissionUnlocked(mission)) {
-            JButton start = Theme.button(service.isCompleted(mission) ? "다시 하기" : "게임 시작");
-            start.addActionListener(event -> showGame(mission));
-            card.add(start, BorderLayout.EAST);
-        } else {
-            JLabel locked = Theme.label("🔒 이전 미션을 완료하세요", 13, Theme.MUTED);
-            card.add(locked, BorderLayout.EAST);
-        }
-        return card;
-    }
-
-    private JPanel chapterMapCard(Chapter chapter) {
-        boolean unlocked = service.isChapterUnlocked(chapter);
-        boolean completed = service.isChapterComplete(chapter);
-        JPanel card = Theme.card();
-        card.setLayout(new BorderLayout(18, 0));
-        JLabel num = Theme.label("%02d".formatted(chapter.number()), 25, unlocked ? Theme.PURPLE : Theme.MUTED);
-        card.add(num, BorderLayout.WEST);
-        JPanel words = new JPanel();
-        words.setOpaque(false);
-        words.setLayout(new BoxLayout(words, BoxLayout.Y_AXIS));
-        words.add(Theme.heading(chapter.title()));
-        words.add(Box.createVerticalStrut(4));
-        words.add(Theme.label(chapter.summary(), 14, Theme.MUTED));
-        card.add(words, BorderLayout.CENTER);
-        if (unlocked) {
-            JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
-            right.setOpaque(false);
-            right.add(Theme.label(completed ? "완료" : service.completedCount(chapter) + " / 4 미션", 14, completed ? Theme.GREEN : Theme.PURPLE));
-            JButton open = Theme.button(completed ? "다시 보기" : "열기");
-            open.addActionListener(event -> showChapter(chapter.number()));
-            right.add(open);
-            card.add(right, BorderLayout.EAST);
-        } else {
-            card.add(Theme.label("🔒 잠김", 14, Theme.MUTED), BorderLayout.EAST);
-        }
-        return card;
-    }
-
-    private JPanel metricCard(String label, String value, String subtext, Color color) {
-        JPanel card = Theme.card();
-        card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
-        card.add(Theme.label(label, 13, Theme.MUTED));
-        card.add(Box.createVerticalStrut(8));
-        JLabel large = Theme.label(value, 25, color);
-        large.setFont(large.getFont().deriveFont(java.awt.Font.BOLD));
-        card.add(large);
-        card.add(Box.createVerticalStrut(4));
-        card.add(Theme.label(subtext, 12, Theme.MUTED));
-        return card;
-    }
-
-    private JPanel topBar(String title, String subtitle) {
-        JPanel top = new JPanel();
-        top.setOpaque(false);
-        top.setLayout(new BoxLayout(top, BoxLayout.Y_AXIS));
-        top.add(Theme.title(title));
-        top.add(Box.createVerticalStrut(4));
-        top.add(Theme.label(subtitle, 14, Theme.MUTED));
-        return top;
-    }
-
-    private JPanel page() {
+    private JPanel contentPage(String title, String subtitle) {
         JPanel page = new JPanel();
-        page.setBackground(Theme.BACKGROUND);
-        page.setBorder(Theme.padding(28, 34, 30, 34));
+        page.setBackground(new Color(247, 249, 252));
+        page.setBorder(BorderFactory.createEmptyBorder(35, 48, 35, 48));
         page.setLayout(new BoxLayout(page, BoxLayout.Y_AXIS));
+        page.add(Theme.title(title));
+        page.add(Box.createVerticalStrut(5));
+        page.add(Theme.label(subtitle, 13, Theme.MUTED));
+        page.add(Box.createVerticalStrut(18));
         return page;
     }
 
-    private void display(JPanel page) {
-        renderSidebar();
+    private void displayPanel(JPanel panel, boolean scroll) {
         pageHost.removeAll();
-        JScrollPane scroll = new JScrollPane(page);
-        scroll.setBorder(BorderFactory.createEmptyBorder());
-        scroll.getViewport().setBackground(Theme.BACKGROUND);
-        scroll.getVerticalScrollBar().setUnitIncrement(16);
-        pageHost.add(scroll, BorderLayout.CENTER);
+        if (scroll) {
+            JScrollPane viewport = new JScrollPane(panel);
+            viewport.setBorder(BorderFactory.createEmptyBorder());
+            viewport.getVerticalScrollBar().setUnitIncrement(16);
+            viewport.getViewport().setBackground(new Color(247, 249, 252));
+            pageHost.add(viewport, BorderLayout.CENTER);
+        } else {
+            pageHost.add(panel, BorderLayout.CENTER);
+        }
         pageHost.revalidate();
         pageHost.repaint();
+        refreshPointValue();
     }
 
-    private void renderSidebar() {
-        sidebar.removeAll();
-        sidebar.setBorder(Theme.padding(25, 16, 20, 16));
-        sidebar.setLayout(new BoxLayout(sidebar, BoxLayout.Y_AXIS));
-        JLabel logo = Theme.label("JAVA QUEST", 21, Color.WHITE);
-        logo.setFont(logo.getFont().deriveFont(java.awt.Font.BOLD));
-        logo.setAlignmentX(Component.LEFT_ALIGNMENT);
-        sidebar.add(logo);
-        sidebar.add(Box.createVerticalStrut(5));
-        JLabel mascot = Theme.label("기룡이와 함께하는 학습 여정", 12, new Color(190, 183, 235));
-        mascot.setAlignmentX(Component.LEFT_ALIGNMENT);
-        sidebar.add(mascot);
-        sidebar.add(Box.createVerticalStrut(28));
-        sidebar.add(navButton("⌂  홈", Nav.HOME, this::showHome));
-        sidebar.add(Box.createVerticalStrut(6));
-        sidebar.add(navButton("⌖  학습 여정", Nav.MAP, this::showMap));
-        sidebar.add(Box.createVerticalStrut(6));
-        sidebar.add(navButton("★  도감", Nav.COLLECTION, this::showCollection));
-        sidebar.add(Box.createVerticalStrut(6));
-        sidebar.add(navButton("⚙  설정", Nav.SETTINGS, this::showSettings));
-        sidebar.add(Box.createVerticalGlue());
-        JLabel streak = Theme.label("🔥 " + service.user().streakDays() + "일 연속 학습 중", 13, new Color(232, 225, 255));
-        streak.setAlignmentX(Component.LEFT_ALIGNMENT);
-        sidebar.add(streak);
-        sidebar.revalidate();
-        sidebar.repaint();
+    private void setChromeVisible(boolean visible) {
+        topBar.setVisible(visible);
+        bottomNav.setVisible(visible);
+        shell.revalidate();
+        shell.repaint();
     }
 
-    private JButton navButton(String text, Nav nav, Runnable action) {
-        JButton button = new JButton(text);
-        button.setAlignmentX(Component.LEFT_ALIGNMENT);
-        button.setMaximumSize(new Dimension(Integer.MAX_VALUE, 42));
-        button.setHorizontalAlignment(SwingConstants.LEFT);
-        button.setFont(new java.awt.Font("Malgun Gothic", java.awt.Font.BOLD, 14));
-        button.setForeground(Color.WHITE);
-        button.setBackground(selectedNav == nav ? Theme.PURPLE : new Color(35, 31, 63));
-        button.setUI(new BasicButtonUI());
-        button.setOpaque(true);
-        button.setContentAreaFilled(true);
-        button.setBorderPainted(false);
-        button.setFocusPainted(false);
-        button.setBorder(BorderFactory.createEmptyBorder(10, 12, 10, 12));
-        button.setMargin(new Insets(0, 0, 0, 0));
-        button.addActionListener(event -> action.run());
-        return button;
+    private void refreshNav() {
+        for (Component component : bottomNav.getComponents()) {
+            if (component instanceof JButton button) {
+                String name = button.getName();
+                boolean active = name != null && name.equals("nav-" + selectedNav.name().toLowerCase());
+                button.setForeground(active ? Theme.PURPLE : new Color(140, 150, 170));
+            }
+        }
+    }
+
+    private void refreshPointValue() {
+        if (pointValue != null) pointValue.setText(Integer.toString(growthPoints()));
+    }
+
+    private int growthPoints() {
+        return service.totalStars() * 25;
+    }
+
+    private List<Mission> playableMissions() {
+        Chapter chapter = service.chapters().get(0);
+        return List.of(chapter.missions().get(0), chapter.missions().get(2));
+    }
+
+    private String starText(int amount) {
+        return "★".repeat(Math.max(0, Math.min(3, amount)))
+                + "☆".repeat(3 - Math.max(0, Math.min(3, amount)));
     }
 
     private void leaveGame() {
@@ -396,9 +331,5 @@ public final class JavaQuestFrame extends JFrame {
             activeGame.stopGame();
             activeGame = null;
         }
-    }
-
-    private String stars(int amount) {
-        return "★".repeat(amount) + "☆".repeat(3 - amount);
     }
 }
