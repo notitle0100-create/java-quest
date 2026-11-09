@@ -10,6 +10,8 @@ import java.awt.Graphics2D;
 import java.awt.Point;
 import java.awt.RenderingHints;
 import java.awt.event.ActionEvent;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.awt.geom.GeneralPath;
 import java.util.ArrayList;
 import java.util.List;
@@ -22,7 +24,7 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.KeyStroke;
 import javax.swing.SwingConstants;
-import javax.swing.SwingUtilities;
+import javax.swing.Timer;
 
 /** Web-demo-inspired side-scrolling adventure map for the Swing app. */
 final class JourneyMapPanel extends JPanel {
@@ -40,6 +42,7 @@ final class JourneyMapPanel extends JPanel {
     private final MapWorld world;
     private final JLabel worldProgress = new JLabel();
     private int selectedStage = 1;
+    private Timer scrollTimer;
 
     JourneyMapPanel(LearningService service, IntConsumer openStage) {
         this.service = service;
@@ -118,11 +121,25 @@ final class JourneyMapPanel extends JPanel {
 
     private void selectStage(int number) {
         selectedStage = Math.max(1, Math.min(4, number));
-        world.updateSelection();
+        world.animateToSelection();
         world.repaint();
         int target = Math.max(0, NODE_X[selectedStage - 1] - mapScroll.getViewport().getWidth() / 2);
-        SwingUtilities.invokeLater(() -> mapScroll.getViewport().setViewPosition(
-                new Point(Math.min(target, Math.max(0, WORLD_WIDTH - mapScroll.getViewport().getWidth())), 0)));
+        target = Math.min(target, Math.max(0, WORLD_WIDTH - mapScroll.getViewport().getWidth()));
+        animateScroll(target);
+    }
+
+    private void animateScroll(int targetX) {
+        if (scrollTimer != null) scrollTimer.stop();
+        int startX = mapScroll.getViewport().getViewPosition().x;
+        long startedAt = System.currentTimeMillis();
+        scrollTimer = new Timer(16, event -> {
+            double progress = Math.min(1d, (System.currentTimeMillis() - startedAt) / 360d);
+            double eased = 1 - Math.pow(1 - progress, 3);
+            int nextX = (int) Math.round(startX + (targetX - startX) * eased);
+            mapScroll.getViewport().setViewPosition(new Point(nextX, 0));
+            if (progress >= 1d) scrollTimer.stop();
+        });
+        scrollTimer.start();
     }
 
     private void updateProgress() {
@@ -147,6 +164,7 @@ final class JourneyMapPanel extends JPanel {
         private final List<StageNode> nodes = new ArrayList<>();
         private final MascotMarker mascot = new MascotMarker();
         private final JLabel speech = new JLabel("개념 카드를 선택 · Enter로 입장", SwingConstants.CENTER);
+        private Timer mascotTimer;
 
         MapWorld() {
             setLayout(null);
@@ -163,6 +181,7 @@ final class JourneyMapPanel extends JPanel {
                     BorderFactory.createLineBorder(new Color(229, 233, 241)),
                     BorderFactory.createEmptyBorder(7, 10, 7, 10)));
             add(speech);
+            setMascotPosition(NODE_X[0] + 63, NODE_Y[0] - 116);
             for (int stage = 1; stage <= 4; stage++) {
                 StageNode node = new StageNode(stage);
                 final int number = stage;
@@ -189,8 +208,31 @@ final class JourneyMapPanel extends JPanel {
 
         void updateSelection() {
             speech.setText(TITLES[selectedStage - 1] + " 선택 · Enter로 입장");
-            revalidate();
             repaint();
+        }
+
+        void animateToSelection() {
+            updateSelection();
+            if (mascotTimer != null) mascotTimer.stop();
+            int startX = mascot.getX();
+            int startY = mascot.getY();
+            int targetX = selectedStage == 4 ? NODE_X[3] - 145 : NODE_X[selectedStage - 1] + 63;
+            int targetY = NODE_Y[selectedStage - 1] - 116;
+            long startedAt = System.currentTimeMillis();
+            mascotTimer = new Timer(16, event -> {
+                double progress = Math.min(1d, (System.currentTimeMillis() - startedAt) / 420d);
+                double eased = 1 - Math.pow(1 - progress, 3);
+                int x = (int) Math.round(startX + (targetX - startX) * eased);
+                int y = (int) Math.round(startY + (targetY - startY) * eased);
+                setMascotPosition(x, y);
+                if (progress >= 1d) mascotTimer.stop();
+            });
+            mascotTimer.start();
+        }
+
+        private void setMascotPosition(int x, int y) {
+            mascot.setBounds(x, y, 76, 125);
+            speech.setBounds(x - 98, y - 29, 190, 31);
         }
 
         @Override
@@ -203,10 +245,11 @@ final class JourneyMapPanel extends JPanel {
                 getComponent(4 + index * 4).setBounds(x - 92, y + 67, 184, 22);
                 getComponent(5 + index * 4).setBounds(x - 108, y + 87, 216, 20);
             }
-            int mascotX = selectedStage == 4 ? NODE_X[3] - 145 : NODE_X[selectedStage - 1] + 63;
-            int mascotY = NODE_Y[selectedStage - 1] - 116;
-            mascot.setBounds(mascotX, mascotY, 76, 125);
-            speech.setBounds(mascotX - 98, mascotY - 29, 190, 31);
+            if (mascotTimer == null || !mascotTimer.isRunning()) {
+                int mascotX = selectedStage == 4 ? NODE_X[3] - 145 : NODE_X[selectedStage - 1] + 63;
+                int mascotY = NODE_Y[selectedStage - 1] - 116;
+                setMascotPosition(mascotX, mascotY);
+            }
         }
 
         @Override
@@ -306,12 +349,35 @@ final class JourneyMapPanel extends JPanel {
             setBorderPainted(false);
             setFocusPainted(false);
             setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
+            addMouseListener(new MouseAdapter() {
+                @Override public void mouseEntered(MouseEvent event) { animateHover(true); }
+                @Override public void mouseExited(MouseEvent event) { animateHover(false); }
+            });
+        }
+
+        private float hoverAmount;
+        private Timer hoverTimer;
+
+        private void animateHover(boolean hovering) {
+            if (hoverTimer != null) hoverTimer.stop();
+            float start = hoverAmount;
+            float end = hovering ? 1f : 0f;
+            long startedAt = System.currentTimeMillis();
+            hoverTimer = new Timer(16, event -> {
+                double progress = Math.min(1d, (System.currentTimeMillis() - startedAt) / 150d);
+                double eased = 1 - Math.pow(1 - progress, 3);
+                hoverAmount = (float) (start + (end - start) * eased);
+                repaint();
+                if (progress >= 1d) hoverTimer.stop();
+            });
+            hoverTimer.start();
         }
 
         @Override
         protected void paintComponent(Graphics graphics) {
             Graphics2D g = (Graphics2D) graphics.create();
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g.translate(0, -5 * hoverAmount);
             int stars = number == 1 ? service.stars(firstMission()) : number == 3 ? service.stars(thirdMission()) : 0;
             boolean locked = number == 2 || number == 4;
             boolean demo = number == 3;

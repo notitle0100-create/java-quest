@@ -6,6 +6,9 @@ import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
 import java.awt.GridLayout;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -86,7 +89,8 @@ final class MatchingGamePanel extends GamePanelBase {
         grid.setMinimumSize(new Dimension(720, challenge ? 360 : 320));
         grid.setMaximumSize(new Dimension(1100, challenge ? 430 : 370));
         for (Card card : deck) {
-            JButton button = new JButton("?");
+            MemoryCardButton button = new MemoryCardButton();
+            button.setText("?");
             button.setUI(new BasicButtonUI());
             button.setFont(new Font("Malgun Gothic", Font.BOLD, 29));
             button.setForeground(Color.WHITE);
@@ -136,14 +140,17 @@ final class MatchingGamePanel extends GamePanelBase {
         if (locked || !button.isEnabled() || card == firstCard) {
             return;
         }
-        showFace(card, button);
         if (firstCard == null) {
             firstCard = card;
             firstButton = button;
+            flipCard(card, button, null);
             return;
         }
-        Card second = card;
-        JButton secondButton = button;
+        locked = true;
+        flipCard(card, button, () -> resolvePair(card, button));
+    }
+
+    private void resolvePair(Card second, JButton secondButton) {
         if (firstCard.key.equals(second.key) && firstCard.isCode != second.isCode) {
             firstButton.setBackground(new Color(44, 166, 107));
             secondButton.setBackground(new Color(44, 166, 107));
@@ -153,23 +160,44 @@ final class MatchingGamePanel extends GamePanelBase {
             progress.setText("찾은 짝 " + matched + " / " + (deck.size() / 2));
             feedback.setText("짝을 찾았어요! 다음 카드를 뒤집어 보세요.");
             feedback.setForeground(Theme.GREEN);
+            locked = false;
             clearFirst();
             if (matched == deck.size() / 2) {
                 completeWithChallenge(matched * 500, challenge ? 2 : 1, challenge);
             }
         } else {
-            locked = true;
             feedback.setText("아직 짝이 아니에요. 카드를 기억해 두세요!");
             feedback.setForeground(Theme.RED);
             mismatchTimer = new Timer(850, event -> {
-                hideFace(firstCard, firstButton);
-                hideFace(second, secondButton);
-                clearFirst();
-                locked = false;
+                int[] pending = {2};
+                Runnable oneHidden = () -> {
+                    pending[0]--;
+                    if (pending[0] == 0) {
+                        clearFirst();
+                        locked = false;
+                    }
+                };
+                flipCard(firstCard, firstButton, oneHidden,
+                        () -> hideFace(firstCard, firstButton));
+                flipCard(second, secondButton, oneHidden,
+                        () -> hideFace(second, secondButton));
                 mismatchTimer.stop();
             });
             mismatchTimer.setRepeats(false);
             mismatchTimer.start();
+        }
+    }
+
+    private void flipCard(Card card, JButton button, Runnable finished) {
+        flipCard(card, button, finished, () -> showFace(card, button));
+    }
+
+    private void flipCard(Card card, JButton button, Runnable finished, Runnable atHalfway) {
+        if (button instanceof MemoryCardButton memoryCard) {
+            memoryCard.flip(atHalfway, finished);
+        } else {
+            atHalfway.run();
+            if (finished != null) finished.run();
         }
     }
 
@@ -203,10 +231,59 @@ final class MatchingGamePanel extends GamePanelBase {
         if (mismatchTimer != null) {
             mismatchTimer.stop();
         }
+        for (JButton button : buttons) {
+            if (button instanceof MemoryCardButton memoryCard) memoryCard.stopFlip();
+        }
     }
 
     private static String escape(String value) {
         return value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+    }
+
+    private static final class MemoryCardButton extends JButton {
+        private double scaleX = 1d;
+        private Timer flipTimer;
+
+        void flip(Runnable swapFace, Runnable finished) {
+            stopFlip();
+            final long startedAt = System.currentTimeMillis();
+            final boolean[] swapped = {false};
+            flipTimer = new Timer(16, event -> {
+                double progress = Math.min(1d, (System.currentTimeMillis() - startedAt) / 300d);
+                scaleX = Math.max(.06d, Math.abs(1d - 2d * progress));
+                if (!swapped[0] && progress >= .5d) {
+                    swapped[0] = true;
+                    swapFace.run();
+                }
+                repaint();
+                if (progress >= 1d) {
+                    scaleX = 1d;
+                    flipTimer.stop();
+                    repaint();
+                    if (finished != null) finished.run();
+                }
+            });
+            flipTimer.start();
+        }
+
+        void stopFlip() {
+            if (flipTimer != null) {
+                flipTimer.stop();
+                flipTimer = null;
+                scaleX = 1d;
+            }
+        }
+
+        @Override
+        protected void paintComponent(Graphics graphics) {
+            Graphics2D g = (Graphics2D) graphics.create();
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g.translate(getWidth() / 2d, 0);
+            g.scale(scaleX, 1d);
+            g.translate(-getWidth() / 2d, 0);
+            super.paintComponent(g);
+            g.dispose();
+        }
     }
 
     private record Card(String key, String text, boolean isCode) { }

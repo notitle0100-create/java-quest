@@ -6,6 +6,9 @@ import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
+import java.awt.AlphaComposite;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
 import java.awt.Insets;
 import java.util.List;
 import javax.swing.BorderFactory;
@@ -277,14 +280,15 @@ public final class JavaQuestFrame extends JFrame {
 
     private void displayPanel(JPanel panel, boolean scroll) {
         pageHost.removeAll();
+        JPanel animated = new FadeInPanel(panel);
         if (scroll) {
-            JScrollPane viewport = new JScrollPane(panel);
+            JScrollPane viewport = new JScrollPane(animated);
             viewport.setBorder(BorderFactory.createEmptyBorder());
             viewport.getVerticalScrollBar().setUnitIncrement(16);
             viewport.getViewport().setBackground(new Color(247, 249, 252));
             pageHost.add(viewport, BorderLayout.CENTER);
         } else {
-            pageHost.add(panel, BorderLayout.CENTER);
+            pageHost.add(animated, BorderLayout.CENTER);
         }
         pageHost.revalidate();
         pageHost.repaint();
@@ -330,6 +334,32 @@ public final class JavaQuestFrame extends JFrame {
         if (activeGame != null) {
             activeGame.stopGame();
             activeGame = null;
+        }
+    }
+
+    private static final class FadeInPanel extends JPanel {
+        private float opacity;
+
+        FadeInPanel(JPanel content) {
+            super(new BorderLayout());
+            setOpaque(false);
+            add(content, BorderLayout.CENTER);
+            Timer fade = new Timer(16, null);
+            long startedAt = System.currentTimeMillis();
+            fade.addActionListener(event -> {
+                opacity = Math.min(1f, (System.currentTimeMillis() - startedAt) / 220f);
+                repaint();
+                if (opacity >= 1f) fade.stop();
+            });
+            fade.start();
+        }
+
+        @Override
+        protected void paintChildren(Graphics graphics) {
+            Graphics2D g = (Graphics2D) graphics.create();
+            g.setComposite(AlphaComposite.SrcOver.derive(opacity));
+            super.paintChildren(g);
+            g.dispose();
         }
     }
 }
