@@ -35,6 +35,8 @@ public final class JavaQuestFrame extends JFrame {
     private final JPanel pageHost = new JPanel(new BorderLayout());
     private final JPanel bottomNav = new JPanel(new FlowLayout(FlowLayout.CENTER, 12, 0));
     private JLabel pointValue;
+    private JLabel worldBreadcrumb;
+    private int selectedWorld = 1;
     private Nav selectedNav = Nav.MAP;
     private GamePanelBase activeGame;
     private Timer damageFlashTimer;
@@ -97,10 +99,10 @@ public final class JavaQuestFrame extends JFrame {
         brand.addActionListener(event -> showMap());
         topBar.add(brand, BorderLayout.WEST);
 
-        JLabel world = Theme.label("●  자바 숲     /     월드 01", 13, new Color(72, 86, 115));
-        world.setFont(new Font("Malgun Gothic", Font.BOLD, 13));
-        world.setHorizontalAlignment(SwingConstants.CENTER);
-        topBar.add(world, BorderLayout.CENTER);
+        worldBreadcrumb = Theme.label("●  행성 탐험     /     WORLD 01 · 지구", 13, new Color(72, 86, 115));
+        worldBreadcrumb.setFont(new Font("Malgun Gothic", Font.BOLD, 13));
+        worldBreadcrumb.setHorizontalAlignment(SwingConstants.CENTER);
+        topBar.add(worldBreadcrumb, BorderLayout.CENTER);
 
         JPanel status = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
         status.setOpaque(false);
@@ -176,14 +178,20 @@ public final class JavaQuestFrame extends JFrame {
         selectedNav = Nav.MAP;
         setChromeVisible(true);
         refreshNav();
-        JourneyMapPanel map = new JourneyMapPanel(service, this::openStage);
+        JourneyMapPanel map = new JourneyMapPanel(service, selectedWorld, this::openStage, this::selectWorld);
         displayPanel(map, false);
         SwingUtilities.invokeLater(map::requestFocusInWindow);
     }
 
-    private void openStage(int stageNumber) {
+    private void selectWorld(int worldNumber) {
+        selectedWorld = Math.max(1, Math.min(4, worldNumber));
+        updateWorldBreadcrumb();
+    }
+
+    private void openStage(int worldNumber, int stageNumber) {
+        selectWorld(worldNumber);
         if (stageNumber == 1 || stageNumber == 3) {
-            Chapter world = service.chapters().get(0);
+            Chapter world = service.chapters().get(worldNumber - 1);
             showGame(world.missions().get(stageNumber - 1));
             return;
         }
@@ -242,6 +250,8 @@ public final class JavaQuestFrame extends JFrame {
 
     void showGame(Mission mission, boolean challenge) {
         leaveGame();
+        selectedWorld = Math.max(1, Math.min(4, mission.chapterNumber()));
+        updateWorldBreadcrumb();
         activeGame = switch (mission.type()) {
             case MATCHING -> new MatchingGamePanel(this, service, mission, challenge);
             case TYPING -> new TypingGamePanel(this, service, mission);
@@ -321,8 +331,15 @@ public final class JavaQuestFrame extends JFrame {
     }
 
     private List<Mission> playableMissions() {
-        Chapter chapter = service.chapters().get(0);
+        Chapter chapter = service.chapters().get(selectedWorld - 1);
         return List.of(chapter.missions().get(0), chapter.missions().get(2));
+    }
+
+    private void updateWorldBreadcrumb() {
+        if (worldBreadcrumb != null) {
+            String[] planets = {"지구", "달", "토성", "태양"};
+            worldBreadcrumb.setText("●  행성 탐험     /     WORLD %02d · %s".formatted(selectedWorld, planets[selectedWorld - 1]));
+        }
     }
 
     private String starText(int amount) {
