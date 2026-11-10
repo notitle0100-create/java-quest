@@ -82,7 +82,7 @@ public final class LearningData {
                 new Mission(number, 1, GameType.MATCHING, hint, matching, "", List.of(), "", List.of(), -1),
                 new Mission(number, 2, GameType.TYPING, hint, Map.of(), typingCode, List.of(), "", List.of(), -1),
                 new Mission(number, 3, GameType.STACK, hint, Map.of(), "", blocks, "", List.of(), -1),
-                new Mission(number, 4, GameType.BUG_HUNTER, hint, Map.of(), "", List.of(), reference, bugs, bugAnswer)));
+                new Mission(number, 4, GameType.HAND_CODING, hint, Map.of(), "", List.of(), "10" + number, List.of(), -1)));
     }
 
     private static Map<String, String> pairs(String... values) {

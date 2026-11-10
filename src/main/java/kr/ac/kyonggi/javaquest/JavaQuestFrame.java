@@ -190,12 +190,12 @@ public final class JavaQuestFrame extends JFrame {
 
     private void openStage(int worldNumber, int stageNumber) {
         selectWorld(worldNumber);
-        if (stageNumber == 1 || stageNumber == 3) {
+        if (stageNumber == 1 || stageNumber == 3 || stageNumber == 4) {
             Chapter world = service.chapters().get(worldNumber - 1);
             showGame(world.missions().get(stageNumber - 1));
             return;
         }
-        String title = stageNumber == 2 ? "2단계 · 코드 오류 찾기" : "4단계 · 손코딩 보스";
+        String title = stageNumber == 2 ? "2단계 · 코드 오류 찾기" : "2단계";
         JOptionPane.showMessageDialog(this,
                 "이 스테이지 화면은 팀에서 함께 구현 중이에요.\n현재 시연에서는 개념 카드와 내려오는 정답을 플레이할 수 있어요.",
                 title, JOptionPane.INFORMATION_MESSAGE);
@@ -252,17 +252,24 @@ public final class JavaQuestFrame extends JFrame {
         leaveGame();
         selectedWorld = Math.max(1, Math.min(4, mission.chapterNumber()));
         updateWorldBreadcrumb();
-        activeGame = switch (mission.type()) {
-            case MATCHING -> new MatchingGamePanel(this, service, mission, challenge);
-            case TYPING -> new TypingGamePanel(this, service, mission);
-            case STACK -> new CatchGamePanel(this, service, mission, challenge);
-            case BUG_HUNTER -> new BugHunterGamePanel(this, service, mission);
-        };
-        selectedNav = Nav.MAP;
-        refreshNav();
-        boolean fullScreenGame = mission.type() == GameType.STACK;
-        setChromeVisible(!fullScreenGame);
-        displayPanel(activeGame, true);
+        try {
+            activeGame = switch (mission.type()) {
+                case MATCHING -> new MatchingGamePanel(this, service, mission, challenge);
+                case TYPING -> new TypingGamePanel(this, service, mission);
+                case STACK -> new CatchGamePanel(this, service, mission, challenge);
+                case HAND_CODING -> new HandCodingGamePanel(this, service, mission);
+            };
+            selectedNav = Nav.MAP;
+            refreshNav();
+            boolean fullScreenGame = mission.type() == GameType.STACK;
+            setChromeVisible(!fullScreenGame);
+            displayPanel(activeGame, true);
+        } catch (Exception e) {
+            System.err.println("게임 로드 에러: " + e.getMessage());
+            e.printStackTrace();
+            JOptionPane.showMessageDialog(this, "게임 로드 실패: " + e.getMessage());
+            showMap();
+        }
     }
 
     void flashDamage() {
