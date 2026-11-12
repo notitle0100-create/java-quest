@@ -338,7 +338,8 @@ final class HandCodingGamePanel extends GamePanelBase {
                 return gameService.submitAnswer(
                     currentGameId,
                     currentQuestion.questionId(),
-                    code
+                    code,
+                    userInput
                 );
             }
 

@@ -9,7 +9,7 @@ public class HandCodingGameService implements GameService {
     private Map<String, GameSession> activeSessions = new HashMap<>();
     private List<Question> questionBank;
     private static final int TIME_LIMIT_SECONDS = 180;
-    private static final int COMPILE_TIMEOUT_SECONDS = 20;
+    private static final int COMPILE_TIMEOUT_SECONDS = 5;
     private static final String TEMP_DIR = "temp_code";
 
     static class GameSession {
@@ -129,8 +129,11 @@ public class HandCodingGameService implements GameService {
         return session.questions.get(session.currentIndex);
     }
 
-    @Override
     public synchronized boolean submitAnswer(String gameId, String questionId, String userCode, String userInput) {
+        return submitAnswerImpl(gameId, questionId, userCode, userInput);
+    }
+
+    private synchronized boolean submitAnswerImpl(String gameId, String questionId, String userCode, String userInput) {
         GameSession session = getSession(gameId);
         // ANSWERED 상태에서도 재제출 허용 (double-click 방지)
         if (session.status != GameStatus.PLAYING && session.status != GameStatus.ANSWERED) {
@@ -301,38 +304,51 @@ public class HandCodingGameService implements GameService {
                         "❌ 오답\nStringBuilder를 사용하면 안 됩니다");
                     return false;
                 }
+                // 코드 검증만 통과했으면 정답
+                saveExplanation(gameId, question.questionId(),
+                    "✅ 정답입니다!\nScanner, for 루프, StringBuilder 금지 조건을 모두 만족합니다.");
+                return true;
             }
 
-            // 문제 104: extends, super, Scanner 입력 필수
+            // 문제 104: extends, super, Scanner 입력 필수 (코드 검증)
             if (question.questionId().equals("104")) {
-                String upperCode = userCode.toUpperCase();
-                if (!upperCode.contains("EXTENDS")) {
+                String lowerCode = userCode.toLowerCase();
+                if (!lowerCode.contains("extends")) {
                     saveExplanation(gameId, question.questionId(),
                         "❌ 오답\nextends 키워드를 사용하여 상속해야 합니다");
                     return false;
                 }
-                if (!userCode.contains("super(")) {
+                if (!lowerCode.contains("super(")) {
                     saveExplanation(gameId, question.questionId(),
                         "❌ 오답\nsuper()를 사용하여 부모 생성자를 호출해야 합니다");
                     return false;
                 }
-                if (!upperCode.contains("SCANNER")) {
+                if (!lowerCode.contains("scanner")) {
                     saveExplanation(gameId, question.questionId(),
                         "❌ 오답\nScanner를 사용해야 합니다");
                     return false;
                 }
-                if (!upperCode.contains("NEXTLINE()")) {
+                if (!lowerCode.contains("nextline()")) {
                     saveExplanation(gameId, question.questionId(),
                         "❌ 오답\nScanner.nextLine()을 사용하여 입력받아야 합니다");
                     return false;
                 }
+                // 모든 코드 검증 통과 후 계속 진행 (컴파일+실행+출력 검증)
             }
 
             String className = "UserCode_" + gameId.replace("-", "");
             Path tempDir = Paths.get(TEMP_DIR).toAbsolutePath();
             Path javaPath = tempDir.resolve(className + ".java");
 
-            String wrappedCode = wrapUserCode(className, userCode);
+            String wrappedCode;
+
+            // 문제 104: 특별 처리 (클래스들 + 실행 코드를 main으로 감싸기)
+            if (question.questionId().equals("104")) {
+                wrappedCode = wrapProblem104(userCode, userInput);
+            } else {
+                wrappedCode = wrapUserCode(className, userCode);
+            }
+
             Files.write(javaPath, wrappedCode.getBytes());
 
             ProcessBuilder compileBuilder = new ProcessBuilder(
@@ -363,11 +379,10 @@ public class HandCodingGameService implements GameService {
 
             Process runProcess = runBuilder.start();
 
-            // userInput 또는 question.inputData()를 stdin으로 제공
-            String inputData = !userInput.isEmpty() ? userInput : question.inputData();
-            if (!inputData.isEmpty()) {
+            // userInput을 stdin으로 제공
+            if (!userInput.isEmpty()) {
                 try (OutputStream os = runProcess.getOutputStream()) {
-                    os.write((inputData + "\n").getBytes());
+                    os.write((userInput + "\n").getBytes());
                     os.flush();
                 }
             }
@@ -388,10 +403,11 @@ public class HandCodingGameService implements GameService {
 
             String output = readOutput(runProcess);
 
-            // 문제 103: 코드 검증을 통과했으면 정답 (입력값 상관없음)
-            if (question.questionId().equals("103")) {
+
+            // 문제 104: 코드 검증 + 컴파일 성공 = 정답
+            if (question.questionId().equals("104")) {
                 saveExplanation(gameId, question.questionId(),
-                    "✅ 정답입니다!\n입력값: " + userInput + "\n출력값: " + output);
+                    "✅ 정답입니다!\nextends, super(), Scanner, nextLine() 조건을 모두 만족하고 컴파일 성공!");
                 return true;
             }
 
@@ -415,6 +431,77 @@ public class HandCodingGameService implements GameService {
                 "오류: " + e.getMessage());
             return false;
         }
+    }
+
+    private String wrapProblem104(String userCode, String userInput) {
+        String code = userCode.trim();
+        StringBuilder result = new StringBuilder();
+        StringBuilder classes = new StringBuilder();
+        StringBuilder execution = new StringBuilder();
+
+        String[] lines = code.split("\n");
+        int braceDepth = 0;
+        boolean inClass = false;
+
+        for (String line : lines) {
+            String trimmed = line.trim();
+
+            // import는 그대로
+            if (trimmed.startsWith("import ")) {
+                result.append(line).append("\n");
+                continue;
+            }
+
+            // 클래스 감지
+            if (trimmed.startsWith("class ")) {
+                inClass = true;
+                braceDepth = 0;
+                classes.append(line).append("\n");
+                continue;
+            }
+
+            if (inClass) {
+                classes.append(line).append("\n");
+                // 문자열 리터럴 제외하고 괄호만 세기
+                int openBraces = countBracesOutsideStrings(line, '{');
+                int closeBraces = countBracesOutsideStrings(line, '}');
+                braceDepth += openBraces;
+                braceDepth -= closeBraces;
+                if (braceDepth == 0 && trimmed.endsWith("}")) {
+                    inClass = false;
+                }
+            } else if (!trimmed.isEmpty()) {
+                execution.append(line).append("\n");
+            }
+        }
+
+        result.append(classes.toString());
+        result.append("\nclass MainRunner {\n");
+        result.append("    public static void main(String[] args) {\n");
+        String execCode = execution.toString().replace("\n", "\n        ").trim();
+        result.append("        ").append(execCode).append("\n");
+        result.append("    }\n}\n");
+
+        return result.toString();
+    }
+
+    private int countBracesOutsideStrings(String line, char braceChar) {
+        int count = 0;
+        boolean inString = false;
+        boolean inCharLiteral = false;
+
+        for (int i = 0; i < line.length(); i++) {
+            char c = line.charAt(i);
+
+            if (c == '"' && (i == 0 || line.charAt(i - 1) != '\\')) {
+                inString = !inString;
+            } else if (c == '\'' && (i == 0 || line.charAt(i - 1) != '\\')) {
+                inCharLiteral = !inCharLiteral;
+            } else if (c == braceChar && !inString && !inCharLiteral) {
+                count++;
+            }
+        }
+        return count;
     }
 
     public String wrapUserCode(String className, String userCode) {
