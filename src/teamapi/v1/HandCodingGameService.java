@@ -129,6 +129,11 @@ public class HandCodingGameService implements GameService {
         return session.questions.get(session.currentIndex);
     }
 
+    @Override
+    public synchronized boolean submitAnswer(String gameId, String questionId, String userCode) {
+        return submitAnswerImpl(gameId, questionId, userCode, "");
+    }
+
     public synchronized boolean submitAnswer(String gameId, String questionId, String userCode, String userInput) {
         return submitAnswerImpl(gameId, questionId, userCode, userInput);
     }
@@ -333,21 +338,24 @@ public class HandCodingGameService implements GameService {
                         "❌ 오답\nScanner.nextLine()을 사용하여 입력받아야 합니다");
                     return false;
                 }
-                // 모든 코드 검증 통과 후 계속 진행 (컴파일+실행+출력 검증)
+                // 사용자 입력과 무관하게 예시 입력 "buddy"로 실행해 출력을 검증한다
+                userInput = "buddy";
+            }
+
+            // Scanner 입력을 쓰는데 입력칸이 비면 nextLine()에서 멈춰 타임아웃 → 미리 안내
+            boolean needsInput = userCode.contains("Scanner")
+                || userCode.contains("nextLine") || userCode.contains("nextInt");
+            if (needsInput && userInput.isEmpty()) {
+                saveExplanation(gameId, question.questionId(),
+                    "입력이 필요한 문제예요.\n가운데 입력칸에 입력값을 넣고 다시 제출하세요.");
+                return false;
             }
 
             String className = "UserCode_" + gameId.replace("-", "");
             Path tempDir = Paths.get(TEMP_DIR).toAbsolutePath();
             Path javaPath = tempDir.resolve(className + ".java");
 
-            String wrappedCode;
-
-            // 문제 104: 특별 처리 (클래스들 + 실행 코드를 main으로 감싸기)
-            if (question.questionId().equals("104")) {
-                wrappedCode = wrapProblem104(userCode, userInput);
-            } else {
-                wrappedCode = wrapUserCode(className, userCode);
-            }
+            String wrappedCode = wrapUserCode(className, userCode);
 
             Files.write(javaPath, wrappedCode.getBytes());
 
@@ -379,9 +387,9 @@ public class HandCodingGameService implements GameService {
 
             Process runProcess = runBuilder.start();
 
-            // userInput을 stdin으로 제공
-            if (!userInput.isEmpty()) {
-                try (OutputStream os = runProcess.getOutputStream()) {
+            // userInput을 stdin으로 제공 (비어도 스트림을 닫아 입력 대기 멈춤 방지)
+            try (OutputStream os = runProcess.getOutputStream()) {
+                if (!userInput.isEmpty()) {
                     os.write((userInput + "\n").getBytes());
                     os.flush();
                 }
@@ -403,15 +411,7 @@ public class HandCodingGameService implements GameService {
 
             String output = readOutput(runProcess);
 
-
-            // 문제 104: 코드 검증 + 컴파일 성공 = 정답
-            if (question.questionId().equals("104")) {
-                saveExplanation(gameId, question.questionId(),
-                    "✅ 정답입니다!\nextends, super(), Scanner, nextLine() 조건을 모두 만족하고 컴파일 성공!");
-                return true;
-            }
-
-            // 문제 101, 102: 출력값 비교
+            // 출력값 비교 (104는 자동 입력 "buddy" 기준 예상 출력과 대조)
             String expectedOutput = question.code().trim();
             String normalizedOutput = normalizeOutput(output);
             String normalizedExpected = normalizeOutput(expectedOutput);
@@ -431,77 +431,6 @@ public class HandCodingGameService implements GameService {
                 "오류: " + e.getMessage());
             return false;
         }
-    }
-
-    private String wrapProblem104(String userCode, String userInput) {
-        String code = userCode.trim();
-        StringBuilder result = new StringBuilder();
-        StringBuilder classes = new StringBuilder();
-        StringBuilder execution = new StringBuilder();
-
-        String[] lines = code.split("\n");
-        int braceDepth = 0;
-        boolean inClass = false;
-
-        for (String line : lines) {
-            String trimmed = line.trim();
-
-            // import는 그대로
-            if (trimmed.startsWith("import ")) {
-                result.append(line).append("\n");
-                continue;
-            }
-
-            // 클래스 감지
-            if (trimmed.startsWith("class ")) {
-                inClass = true;
-                braceDepth = 0;
-                classes.append(line).append("\n");
-                continue;
-            }
-
-            if (inClass) {
-                classes.append(line).append("\n");
-                // 문자열 리터럴 제외하고 괄호만 세기
-                int openBraces = countBracesOutsideStrings(line, '{');
-                int closeBraces = countBracesOutsideStrings(line, '}');
-                braceDepth += openBraces;
-                braceDepth -= closeBraces;
-                if (braceDepth == 0 && trimmed.endsWith("}")) {
-                    inClass = false;
-                }
-            } else if (!trimmed.isEmpty()) {
-                execution.append(line).append("\n");
-            }
-        }
-
-        result.append(classes.toString());
-        result.append("\nclass MainRunner {\n");
-        result.append("    public static void main(String[] args) {\n");
-        String execCode = execution.toString().replace("\n", "\n        ").trim();
-        result.append("        ").append(execCode).append("\n");
-        result.append("    }\n}\n");
-
-        return result.toString();
-    }
-
-    private int countBracesOutsideStrings(String line, char braceChar) {
-        int count = 0;
-        boolean inString = false;
-        boolean inCharLiteral = false;
-
-        for (int i = 0; i < line.length(); i++) {
-            char c = line.charAt(i);
-
-            if (c == '"' && (i == 0 || line.charAt(i - 1) != '\\')) {
-                inString = !inString;
-            } else if (c == '\'' && (i == 0 || line.charAt(i - 1) != '\\')) {
-                inCharLiteral = !inCharLiteral;
-            } else if (c == braceChar && !inString && !inCharLiteral) {
-                count++;
-            }
-        }
-        return count;
     }
 
     public String wrapUserCode(String className, String userCode) {

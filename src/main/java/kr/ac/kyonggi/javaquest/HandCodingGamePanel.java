@@ -278,6 +278,10 @@ final class HandCodingGamePanel extends GamePanelBase {
         }
     }
 
+    private boolean codeNeedsInput(String code) {
+        return code.contains("Scanner") || code.contains("nextLine") || code.contains("nextInt");
+    }
+
     private void compileButtonClicked() {
         String code = gameCodeArea.getText();
         if (code.trim().isEmpty()) {
@@ -285,11 +289,17 @@ final class HandCodingGamePanel extends GamePanelBase {
             return;
         }
 
+        String userInput = gameInputField.getText().trim();
+        // 입력 필요한 코드인데 입력칸이 비면 정답확인과 동일하게 안내 (멈춤 방지)
+        if (userInput.isEmpty() && codeNeedsInput(code)) {
+            JOptionPane.showMessageDialog(this,
+                "이 문제는 입력이 필요해요.\n가운데 입력칸에 입력값을 넣고 다시 눌러주세요.");
+            return;
+        }
+
         gameCompileButton.setEnabled(false);
         gameCompileButton.setText("⏳ 실행 중...");
         gameResultArea.setText("");
-
-        String userInput = gameInputField.getText().trim();
         SwingWorker<String, Void> worker = new SwingWorker<String, Void>() {
             @Override
             protected String doInBackground() throws Exception {
@@ -335,7 +345,7 @@ final class HandCodingGamePanel extends GamePanelBase {
         SwingWorker<Boolean, Void> worker = new SwingWorker<Boolean, Void>() {
             @Override
             protected Boolean doInBackground() throws Exception {
-                return gameService.submitAnswer(
+                return ((HandCodingGameService) gameService).submitAnswer(
                     currentGameId,
                     currentQuestion.questionId(),
                     code,
