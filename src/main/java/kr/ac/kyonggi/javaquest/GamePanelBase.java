@@ -4,6 +4,8 @@ import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Font;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
@@ -18,40 +20,53 @@ abstract class GamePanelBase extends JPanel {
     protected final JavaQuestFrame frame;
     protected final LearningService service;
     protected final Mission mission;
+    /** 챕터(행성)에 따라 고른 화면 옷. 색과 배경만 바꾸고 게임 규칙은 건드리지 않는다. */
+    protected final PlanetSkin skin;
     private boolean finished;
 
     GamePanelBase(JavaQuestFrame frame, LearningService service, Mission mission) {
         this.frame = frame;
         this.service = service;
         this.mission = mission;
+        this.skin = PlanetSkin.forChapter(mission.chapterNumber());
         setBackground(Theme.BACKGROUND);
         setBorder(Theme.padding(24, 34, 30, 34));
         setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
     }
 
+    @Override
+    protected void paintComponent(Graphics graphics) {
+        super.paintComponent(graphics);
+        Graphics2D g = (Graphics2D) graphics.create();
+        skin.paintBackground(g, getWidth(), getHeight());
+        g.dispose();
+    }
+
     protected void addGameHeader(String instruction) {
         JPanel header = new JPanel(new BorderLayout(14, 0));
         header.setOpaque(false);
-        JButton back = Theme.ghostButton("← 월드맵");
+        JButton back = skin.ghostButton("← 월드맵");
         back.addActionListener(event -> frame.showMap());
         header.add(back, BorderLayout.WEST);
         JPanel words = new JPanel();
         words.setOpaque(false);
         words.setLayout(new BoxLayout(words, BoxLayout.Y_AXIS));
-        JLabel overline = Theme.label("JAVA FOREST · STAGE %02d".formatted(mission.number()), 13, Theme.PURPLE);
+        JLabel overline = Theme.label("JAVA FOREST · STAGE %02d".formatted(mission.number()), 13, skin.accent());
         overline.setAlignmentX(Component.LEFT_ALIGNMENT);
         words.add(overline);
         words.add(Box.createVerticalStrut(3));
-        words.add(Theme.title(mission.type().title()));
+        JLabel title = Theme.title(mission.type().title());
+        title.setForeground(skin.ink());
+        words.add(title);
         words.add(Box.createVerticalStrut(4));
-        words.add(Theme.label(instruction, 14, Theme.MUTED));
+        words.add(Theme.label(instruction, 14, skin.muted()));
         header.add(words, BorderLayout.CENTER);
         add(header);
         add(Box.createVerticalStrut(18));
     }
 
     protected JPanel panelCard() {
-        return Theme.card();
+        return skin.card();
     }
 
     protected JTextArea codeArea(String code, boolean editable) {
@@ -59,10 +74,11 @@ abstract class GamePanelBase extends JPanel {
         area.setEditable(editable);
         area.setLineWrap(false);
         area.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 15));
-        area.setForeground(Theme.INK);
-        area.setBackground(new java.awt.Color(247, 248, 252));
+        area.setForeground(skin.codeInk());
+        area.setCaretColor(skin.codeInk());
+        area.setBackground(skin.codeBackground());
         area.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(Theme.LINE), Theme.padding(12, 14, 12, 14)));
+                BorderFactory.createLineBorder(skin.line()), Theme.padding(12, 14, 12, 14)));
         return area;
     }
 
