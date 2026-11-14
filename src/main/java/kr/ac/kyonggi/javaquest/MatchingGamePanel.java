@@ -29,8 +29,8 @@ final class MatchingGamePanel extends GamePanelBase {
     private final boolean challenge;
     private final List<Card> deck = new ArrayList<>();
     private final List<JButton> buttons = new ArrayList<>();
-    private final JLabel feedback = Theme.label("카드를 두 장씩 뒤집어 Java 개념의 짝을 찾아보세요.", 14, Theme.MUTED);
-    private final JLabel progress = Theme.label("찾은 짝 0 / 2", 14, Theme.PURPLE_DARK);
+    private final JLabel feedback = Theme.label("카드를 두 장씩 뒤집어 Java 개념의 짝을 찾아보세요.", 14, skin.muted());
+    private final JLabel progress = Theme.label("찾은 짝 0 / 2", 14, skin.accentText());
     private Card firstCard;
     private JButton firstButton;
     private boolean locked;
@@ -57,9 +57,11 @@ final class MatchingGamePanel extends GamePanelBase {
         JPanel titleWords = new JPanel();
         titleWords.setOpaque(false);
         titleWords.setLayout(new BoxLayout(titleWords, BoxLayout.Y_AXIS));
-        titleWords.add(Theme.heading("개념 카드 짝 맞추기"));
+        JLabel heading = Theme.heading("개념 카드 짝 맞추기");
+        heading.setForeground(skin.ink());
+        titleWords.add(heading);
         titleWords.add(Box.createVerticalStrut(4));
-        titleWords.add(Theme.label("카드 두 장을 뒤집어 Java 개념의 짝을 찾아보세요.", 12, Theme.MUTED));
+        titleWords.add(Theme.label("카드 두 장을 뒤집어 Java 개념의 짝을 찾아보세요.", 12, skin.muted()));
         title.add(titleWords, BorderLayout.CENTER);
         JPanel difficultyPicker = new JPanel(new FlowLayout(FlowLayout.RIGHT, 5, 0));
         difficultyPicker.setOpaque(false);
@@ -93,11 +95,11 @@ final class MatchingGamePanel extends GamePanelBase {
             button.setText("?");
             button.setUI(new BasicButtonUI());
             button.setFont(new Font("Malgun Gothic", Font.BOLD, 29));
-            button.setForeground(Color.WHITE);
-            button.setBackground(Theme.PURPLE);
+            button.setForeground(skin.cardBackInk());
+            button.setBackground(skin.cardBack());
             button.setOpaque(true);
             button.setBorder(BorderFactory.createCompoundBorder(
-                    BorderFactory.createLineBorder(Theme.PURPLE_DARK, 2),
+                    BorderFactory.createLineBorder(skin.cardBackBorder(), 2),
                     BorderFactory.createEmptyBorder(12, 10, 12, 10)));
             button.setFocusPainted(false);
             button.setToolTipText("뒤집어서 카드 내용을 확인하세요.");
@@ -118,7 +120,7 @@ final class MatchingGamePanel extends GamePanelBase {
         JPanel hint = panelCard();
         hint.setAlignmentX(Component.LEFT_ALIGNMENT);
         hint.setMaximumSize(new Dimension(Integer.MAX_VALUE, 72));
-        hint.add(Theme.label("🐉 기룡이의 힌트  " + mission.hint(), 14, Theme.PURPLE_DARK));
+        hint.add(Theme.label("🐉 기룡이의 힌트  " + mission.hint(), 14, skin.accentText()));
         add(hint);
     }
 
@@ -126,11 +128,11 @@ final class MatchingGamePanel extends GamePanelBase {
         JButton button = new JButton(text);
         button.setUI(new BasicButtonUI());
         button.setOpaque(true);
-        button.setBackground(selected ? new Color(241, 239, 255) : Color.WHITE);
-        button.setForeground(selected ? Theme.PURPLE_DARK : Theme.MUTED);
+        button.setBackground(selected ? skin.chipSelected() : skin.chipIdle());
+        button.setForeground(selected ? skin.accentText() : skin.muted());
         button.setFont(new Font("Malgun Gothic", Font.BOLD, 10));
         button.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(selected ? new Color(202, 194, 245) : Theme.LINE),
+                BorderFactory.createLineBorder(selected ? skin.chipSelectedBorder() : skin.line()),
                 BorderFactory.createEmptyBorder(7, 9, 7, 9)));
         button.setFocusPainted(false);
         return button;
@@ -152,14 +154,14 @@ final class MatchingGamePanel extends GamePanelBase {
 
     private void resolvePair(Card second, JButton secondButton) {
         if (firstCard.key.equals(second.key) && firstCard.isCode != second.isCode) {
-            firstButton.setBackground(new Color(44, 166, 107));
-            secondButton.setBackground(new Color(44, 166, 107));
+            firstButton.setBackground(skin.cardMatched());
+            secondButton.setBackground(skin.cardMatched());
             firstButton.setEnabled(false);
             secondButton.setEnabled(false);
             matched++;
             progress.setText("찾은 짝 " + matched + " / " + (deck.size() / 2));
             feedback.setText("짝을 찾았어요! 다음 카드를 뒤집어 보세요.");
-            feedback.setForeground(Theme.GREEN);
+            feedback.setForeground(skin.success());
             locked = false;
             clearFirst();
             if (matched == deck.size() / 2) {
@@ -167,7 +169,7 @@ final class MatchingGamePanel extends GamePanelBase {
             }
         } else {
             feedback.setText("아직 짝이 아니에요. 카드를 기억해 두세요!");
-            feedback.setForeground(Theme.RED);
+            feedback.setForeground(skin.danger());
             mismatchTimer = new Timer(850, event -> {
                 int[] pending = {2};
                 Runnable oneHidden = () -> {
@@ -205,8 +207,8 @@ final class MatchingGamePanel extends GamePanelBase {
         String prefix = card.isCode ? "<b>코드</b><br>" : "<b>뜻</b><br>";
         button.setText("<html><center>" + prefix + escape(card.text) + "</center></html>");
         button.setFont(new Font(card.isCode ? Font.MONOSPACED : "Malgun Gothic", Font.PLAIN, 14));
-        button.setForeground(Theme.INK);
-        button.setBackground(Color.WHITE);
+        button.setForeground(skin.cardFaceInk());
+        button.setBackground(skin.cardFace());
         button.setToolTipText(card.text);
     }
 
@@ -216,8 +218,8 @@ final class MatchingGamePanel extends GamePanelBase {
         }
         button.setText("?");
         button.setFont(new Font("Malgun Gothic", Font.BOLD, 29));
-        button.setForeground(Color.WHITE);
-        button.setBackground(Theme.PURPLE);
+        button.setForeground(skin.cardBackInk());
+        button.setBackground(skin.cardBack());
         button.setToolTipText("뒤집어서 카드 내용을 확인하세요.");
     }
 

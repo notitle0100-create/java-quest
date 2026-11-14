@@ -32,10 +32,10 @@ final class CatchGamePanel extends GamePanelBase {
     private final int arenaHeight;
     private final List<String> answers;
     private final CatchArena arena;
-    private final JLabel targetLabel = Theme.label("", 18, Theme.PURPLE_DARK);
-    private final JLabel heartsLabel = Theme.label("", 17, Theme.RED);
-    private final JLabel progressLabel = Theme.label("", 14, Theme.MUTED);
-    private final JLabel feedbackLabel = Theme.label("← → 방향키로 움직여 정답 코드를 순서대로 담으세요.", 14, Theme.MUTED);
+    private final JLabel targetLabel = Theme.label("", 18, skin.accentText());
+    private final JLabel heartsLabel = Theme.label("", 17, skin.danger());
+    private final JLabel progressLabel = Theme.label("", 14, skin.muted());
+    private final JLabel feedbackLabel = Theme.label("← → 방향키로 움직여 정답 코드를 순서대로 담으세요.", 14, skin.muted());
     private final Timer gameTimer;
     private int targetIndex;
     private int hearts = STARTING_HEARTS;
@@ -57,7 +57,7 @@ final class CatchGamePanel extends GamePanelBase {
         JPanel objective = new JPanel();
         objective.setOpaque(false);
         objective.setLayout(new BoxLayout(objective, BoxLayout.Y_AXIS));
-        objective.add(Theme.label("지금 받아야 할 코드 줄  ·  " + (challenge ? "도전" : "쉬움"), 13, Theme.MUTED));
+        objective.add(Theme.label("지금 받아야 할 코드 줄  ·  " + (challenge ? "도전" : "쉬움"), 13, skin.muted()));
         objective.add(Box.createVerticalStrut(4));
         targetLabel.setFont(new Font(Font.MONOSPACED, Font.BOLD, 17));
         objective.add(targetLabel);
@@ -138,12 +138,12 @@ final class CatchGamePanel extends GamePanelBase {
     private JButton difficultyButton(String text, boolean selected) {
         JButton button = new JButton(text);
         button.setFont(new Font("Malgun Gothic", Font.BOLD, 10));
-        button.setForeground(selected ? Theme.PURPLE_DARK : Theme.MUTED);
-        button.setBackground(selected ? new Color(241, 239, 255) : Color.WHITE);
+        button.setForeground(selected ? skin.accentText() : skin.muted());
+        button.setBackground(selected ? skin.chipSelected() : skin.chipIdle());
         button.setOpaque(true);
         button.setFocusPainted(false);
         button.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(selected ? new Color(202, 194, 245) : Theme.LINE),
+                BorderFactory.createLineBorder(selected ? skin.chipSelectedBorder() : skin.line()),
                 BorderFactory.createEmptyBorder(7, 10, 7, 10)));
         return button;
     }
@@ -160,7 +160,7 @@ final class CatchGamePanel extends GamePanelBase {
             targetIndex++;
             arena.targetInFlight = false;
             feedbackLabel.setText("정답 코드 줄을 담았어요! 다음 줄을 이어서 찾으세요.");
-            feedbackLabel.setForeground(Theme.GREEN);
+            feedbackLabel.setForeground(skin.success());
             if (targetIndex == answers.size()) {
                 over = true;
                 refreshHud();
@@ -189,7 +189,7 @@ final class CatchGamePanel extends GamePanelBase {
         arena.damageFlash = true;
         frame.flashDamage();
         feedbackLabel.setText(message);
-        feedbackLabel.setForeground(Theme.RED);
+        feedbackLabel.setForeground(skin.danger());
         Timer clearFlash = new Timer(380, event -> {
             damageFlash = false;
             arena.damageFlash = false;
@@ -241,8 +241,8 @@ final class CatchGamePanel extends GamePanelBase {
         CatchArena() {
             setPreferredSize(new java.awt.Dimension(arenaWidth, arenaHeight));
             setMaximumSize(new java.awt.Dimension(arenaWidth, arenaHeight));
-            setBackground(new Color(225, 245, 255));
-            setBorder(BorderFactory.createLineBorder(new Color(116, 199, 232), 2));
+            setBackground(skin.arenaSky());
+            setBorder(BorderFactory.createLineBorder(skin.arenaBorder(), 2));
         }
 
         void movePlayer(int direction) {
@@ -323,33 +323,33 @@ final class CatchGamePanel extends GamePanelBase {
         }
 
         private void paintBackdrop(Graphics2D g) {
-            g.setColor(new Color(255, 255, 255, 180));
+            g.setColor(skin.arenaCloud());
             g.fillOval(85, 54, 105, 31);
             g.fillOval(125, 36, 82, 48);
             g.fillOval(690, 80, 112, 32);
             g.fillOval(748, 57, 72, 50);
-            g.setColor(new Color(198, 232, 247));
+            g.setColor(skin.arenaGround());
             g.fillRect(0, arenaHeight - 29, getWidth(), 29);
         }
 
         private void paintCodeStack(Graphics2D g) {
             int width = 440;
             int height = 168;
-            g.setColor(new Color(255, 255, 255, 228));
+            g.setColor(skin.panelFill());
             g.fillRoundRect(16, 15, width, height, 18, 18);
-            g.setColor(new Color(139, 186, 211));
+            g.setColor(skin.panelBorder());
             g.setStroke(new BasicStroke(2));
             g.drawRoundRect(16, 15, width, height, 18, 18);
-            g.setColor(Theme.PURPLE_DARK);
+            g.setColor(skin.accentText());
             g.setFont(new Font("Malgun Gothic", Font.BOLD, 13));
             g.drawString("모은 코드", 31, 39);
-            g.setColor(Theme.INK);
+            g.setColor(skin.ink());
             g.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
             for (int index = 0; index < targetIndex; index++) {
                 g.drawString((index + 1) + ". " + shorten(answers.get(index), 49), 31, 62 + index * 17);
             }
             if (targetIndex == 0) {
-                g.setColor(Theme.MUTED);
+                g.setColor(skin.muted());
                 g.drawString("정답 줄을 담으면 여기에 순서대로 쌓여요.", 31, 65);
             }
         }
@@ -357,13 +357,13 @@ final class CatchGamePanel extends GamePanelBase {
         private void paintCard(Graphics2D g, FallingCard card) {
             int y = (int) card.y;
             boolean correct = card.targetIndex == targetIndex;
-            Color border = correct ? new Color(32, 146, 202) : new Color(232, 137, 111);
-            g.setColor(new Color(255, 255, 255, 245));
+            Color border = correct ? skin.wordBorder() : skin.wordBorderWrong();
+            g.setColor(skin.wordFill());
             g.fillRoundRect(card.x, y, card.width, CARD_HEIGHT, 13, 13);
             g.setColor(border);
             g.setStroke(new BasicStroke(correct ? 3 : 2));
             g.drawRoundRect(card.x, y, card.width, CARD_HEIGHT, 13, 13);
-            g.setColor(Theme.INK);
+            g.setColor(skin.wordInk());
             g.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
             String text = shorten(card.text, Math.max(20, (card.width - 24) / 8));
             g.drawString(text, card.x + 12, y + 24);
