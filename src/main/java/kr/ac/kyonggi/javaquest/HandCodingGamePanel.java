@@ -6,13 +6,16 @@ import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
-import java.awt.GridBagConstraints;
-import java.awt.GridBagLayout;
-import java.awt.Insets;
+import java.awt.FontMetrics;
+import java.awt.Graphics;
+import java.awt.GridLayout;
+import java.awt.Rectangle;
 import java.io.*;
 import java.nio.file.*;
 import java.util.*;
 import javax.swing.*;
+import javax.swing.plaf.basic.BasicButtonUI;
+import javax.swing.plaf.basic.BasicProgressBarUI;
 import teamapi.v1.*;
 
 final class HandCodingGamePanel extends GamePanelBase {
@@ -74,197 +77,162 @@ final class HandCodingGamePanel extends GamePanelBase {
     }
 
     private void setupGameUI() {
-        setLayout(new BorderLayout());
-        setBackground(new Color(240, 248, 255));
+        // 공용 게임 헤더(← 월드맵 · STAGE · 제목 · 설명). 배경은 skin.paintBackground가 그린다.
+        addGameHeader("Java 코드를 직접 작성하여 문제를 풀어요.");
 
-        // 상단: 게이지 + 진행도
-        JPanel headerPanel = new JPanel(new BorderLayout());
-        headerPanel.setBackground(new Color(240, 248, 255));
-        headerPanel.setBorder(BorderFactory.createEmptyBorder(15, 20, 15, 20));
+        add(gaugeRow());
+        add(Box.createVerticalStrut(14));
 
-        JPanel statusPanel = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        statusPanel.setBackground(new Color(240, 248, 255));
-        JLabel progressLabel = new JLabel("진행도: ");
-        progressLabel.setFont(new Font("Arial", Font.BOLD, 13));
-        progressLabel.setForeground(new Color(70, 130, 180));
-        statusPanel.add(progressLabel);
-        headerPanel.add(statusPanel, BorderLayout.WEST);
+        // 중앙: 문제 | 코드 입력 (2열)
+        JPanel columns = new JPanel(new GridLayout(1, 2, 16, 0));
+        columns.setOpaque(false);
+        columns.setAlignmentX(Component.LEFT_ALIGNMENT);
+        columns.setMaximumSize(new Dimension(Integer.MAX_VALUE, Integer.MAX_VALUE));
 
-        JPanel gaugePanel = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-        gaugePanel.setBackground(new Color(240, 248, 255));
-        JLabel gaugeTitle = new JLabel("게이지: ");
-        gaugeTitle.setFont(new Font("Arial", Font.BOLD, 13));
-        gaugeTitle.setForeground(Color.BLACK);
-        gameGaugeLabel = new JLabel("50/100");
-        gameGaugeLabel.setFont(new Font("Arial", Font.BOLD, 13));
-        gameGaugeLabel.setForeground(new Color(220, 20, 60));
-        gameGaugeBar = new JProgressBar(0, 100);
-        gameGaugeBar.setValue(50);
-        gameGaugeBar.setPreferredSize(new Dimension(200, 20));
-        gameGaugeBar.setStringPainted(true);
-        gameGaugeBar.setString("50/100");
-        gaugePanel.add(gaugeTitle);
-        gaugePanel.add(gameGaugeBar);
-        gaugePanel.add(gameGaugeLabel);
-        headerPanel.add(gaugePanel, BorderLayout.EAST);
+        gameProblemArea = glassTextArea(false, false);
+        columns.add(sectionCard("📌 문제", gameProblemArea));
 
-        add(headerPanel, BorderLayout.NORTH);
-
-        // 중앙: 좌우 분할 (문제 1/3 | 코드 2/3)
-        JPanel contentPanel = new JPanel(new GridBagLayout());
-        contentPanel.setBackground(new Color(240, 248, 255));
-        GridBagConstraints gbc = new GridBagConstraints();
-        gbc.fill = GridBagConstraints.BOTH;
-        gbc.weighty = 1.0;
-        gbc.insets = new Insets(15, 0, 15, 0);
-
-        // 왼쪽: 문제 설명
-        JPanel leftPanel = new JPanel(new BorderLayout());
-        leftPanel.setBackground(new Color(240, 248, 255));
-        leftPanel.setBorder(BorderFactory.createEmptyBorder(0, 20, 0, 10));
-
-        JLabel problemLabel = new JLabel("📌 문제");
-        problemLabel.setFont(new Font("Arial", Font.BOLD, 14));
-        problemLabel.setForeground(Color.BLACK);
-        leftPanel.add(problemLabel, BorderLayout.NORTH);
-
-        gameProblemArea = new JTextArea();
-        gameProblemArea.setFont(new Font("Arial", Font.PLAIN, 13));
-        gameProblemArea.setForeground(Color.BLACK);
-        gameProblemArea.setEditable(false);
-        gameProblemArea.setBackground(new Color(255, 255, 255));
-        gameProblemArea.setBorder(BorderFactory.createLineBorder(Color.GRAY));
-        gameProblemArea.setLineWrap(true);
-        gameProblemArea.setWrapStyleWord(true);
-        JScrollPane problemScroll = new JScrollPane(gameProblemArea);
-        leftPanel.add(problemScroll, BorderLayout.CENTER);
-
-        gbc.gridx = 0;
-        gbc.weightx = 0.33;
-        contentPanel.add(leftPanel, gbc);
-
-        // 오른쪽: 코드 입력
-        JPanel rightPanel = new JPanel(new BorderLayout());
-        rightPanel.setBackground(new Color(240, 248, 255));
-        rightPanel.setBorder(BorderFactory.createEmptyBorder(0, 10, 0, 20));
-
-        JLabel codeLabel = new JLabel("💻 코드 입력");
-        codeLabel.setFont(new Font("Arial", Font.BOLD, 14));
-        codeLabel.setForeground(Color.BLACK);
-        rightPanel.add(codeLabel, BorderLayout.NORTH);
-
-        gameCodeArea = new JTextArea();
-        gameCodeArea.setFont(new Font("Courier", Font.PLAIN, 13));
-        gameCodeArea.setForeground(Color.BLACK);
-        gameCodeArea.setBackground(new Color(255, 255, 255));
-        gameCodeArea.setBorder(BorderFactory.createLineBorder(Color.GRAY));
+        gameCodeArea = codeArea("", true);
         gameCodeArea.setLineWrap(true);
-        gameCodeArea.setWrapStyleWord(false);
-        gameCodeArea.setTabSize(4);
-        JScrollPane codeScroll = new JScrollPane(gameCodeArea);
+        gameInputField = new JTextField();
+        styleInputField(gameInputField);
+        JPanel codeBody = new JPanel(new BorderLayout(0, 10));
+        codeBody.setOpaque(false);
+        codeBody.add(new JScrollPane(gameCodeArea), BorderLayout.CENTER);
+        codeBody.add(inputRow(), BorderLayout.SOUTH);
+        columns.add(sectionCard("💻 코드 입력", codeBody));
 
-        // 입력값 필드
-        JPanel inputPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 5, 10));
-        inputPanel.setBackground(new Color(240, 248, 255));
-        inputPanel.setBorder(BorderFactory.createEmptyBorder(10, 0, 0, 0));
+        add(columns);
+        add(Box.createVerticalStrut(14));
 
-        JLabel inputLabel = new JLabel("📥 입력값: ");
-        inputLabel.setFont(new Font("Arial", Font.BOLD, 12));
-        inputLabel.setForeground(Color.BLACK);
-
-        gameInputField = new JTextField(30);
-        gameInputField.setFont(new Font("Arial", Font.PLAIN, 12));
-        gameInputField.setForeground(Color.BLACK);
-        gameInputField.setBackground(new Color(255, 255, 255));
-        gameInputField.setBorder(BorderFactory.createLineBorder(Color.GRAY));
-
-        inputPanel.add(inputLabel);
-        inputPanel.add(gameInputField);
-
-        // 코드 + 입력 영역 결합
-        JPanel codeAndInputPanel = new JPanel(new BorderLayout());
-        codeAndInputPanel.setBackground(new Color(240, 248, 255));
-        codeAndInputPanel.add(codeScroll, BorderLayout.CENTER);
-        codeAndInputPanel.add(inputPanel, BorderLayout.SOUTH);
-
-        rightPanel.add(codeAndInputPanel, BorderLayout.CENTER);
-
-        gbc.gridx = 1;
-        gbc.weightx = 0.67;
-        contentPanel.add(rightPanel, gbc);
-
-        add(contentPanel, BorderLayout.CENTER);
-
-        // 하단: 버튼 + 메시지 + 출력
-        JPanel bottomPanel = new JPanel(new BorderLayout());
-        bottomPanel.setBackground(new Color(240, 248, 255));
-        bottomPanel.setBorder(BorderFactory.createEmptyBorder(15, 20, 15, 20));
-
-        JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        buttonPanel.setBackground(new Color(240, 248, 255));
-
-        gameCompileButton = new JButton("🔨 컴파일");
-        gameCompileButton.setFont(new Font("Arial", Font.BOLD, 14));
-        gameCompileButton.setBackground(new Color(100, 149, 237));
-        gameCompileButton.setForeground(Color.BLACK);
-        gameCompileButton.setFocusPainted(false);
-        gameCompileButton.setPreferredSize(new Dimension(120, 40));
-
-        gameSubmitButton = new JButton("✅ 정답 확인");
-        gameSubmitButton.setFont(new Font("Arial", Font.BOLD, 14));
-        gameSubmitButton.setBackground(new Color(50, 205, 50));
-        gameSubmitButton.setForeground(Color.BLACK);
-        gameSubmitButton.setFocusPainted(false);
-        gameSubmitButton.setPreferredSize(new Dimension(140, 40));
-
-        gameNextButton = new JButton("➡️ 다음");
-        gameNextButton.setFont(new Font("Arial", Font.BOLD, 14));
-        gameNextButton.setBackground(new Color(70, 130, 180));
-        gameNextButton.setForeground(Color.BLACK);
-        gameNextButton.setFocusPainted(false);
-        gameNextButton.setPreferredSize(new Dimension(120, 40));
+        // 버튼 줄
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 0));
+        buttons.setOpaque(false);
+        buttons.setAlignmentX(Component.LEFT_ALIGNMENT);
+        buttons.setMaximumSize(new Dimension(Integer.MAX_VALUE, 54));
+        gameCompileButton = skin.ghostButton("🔨 컴파일");
+        gameSubmitButton = filledButton("✓ 정답 확인", true);
+        gameNextButton = filledButton("다음 ▶", false);
         gameNextButton.setEnabled(false);
-
         gameMessageLabel = new JLabel("");
-        gameMessageLabel.setFont(new Font("Arial", Font.BOLD, 13));
-        gameMessageLabel.setForeground(Color.BLACK);
+        gameMessageLabel.setFont(new Font("Malgun Gothic", Font.BOLD, 13));
+        gameMessageLabel.setForeground(skin.ink());
+        buttons.add(gameCompileButton);
+        buttons.add(gameSubmitButton);
+        buttons.add(gameNextButton);
+        buttons.add(Box.createHorizontalStrut(8));
+        buttons.add(gameMessageLabel);
+        add(buttons);
+        add(Box.createVerticalStrut(12));
 
-        buttonPanel.add(gameCompileButton);
-        buttonPanel.add(Box.createHorizontalStrut(10));
-        buttonPanel.add(gameSubmitButton);
-        buttonPanel.add(Box.createHorizontalStrut(10));
-        buttonPanel.add(gameNextButton);
-        buttonPanel.add(Box.createHorizontalStrut(20));
-        buttonPanel.add(gameMessageLabel);
+        // 실행 결과
+        gameResultArea = glassTextArea(false, true);
+        JPanel resultCard = sectionCard("🖨 실행 결과", gameResultArea);
+        resultCard.setAlignmentX(Component.LEFT_ALIGNMENT);
+        resultCard.setMaximumSize(new Dimension(Integer.MAX_VALUE, 150));
+        add(resultCard);
 
-        bottomPanel.add(buttonPanel, BorderLayout.NORTH);
-
-        JPanel outputPanel = new JPanel(new BorderLayout());
-        outputPanel.setBackground(new Color(240, 248, 255));
-        JLabel outputLabel = new JLabel("📤 실행 결과:");
-        outputLabel.setFont(new Font("Arial", Font.BOLD, 12));
-        outputLabel.setForeground(Color.BLACK);
-        outputPanel.add(outputLabel, BorderLayout.NORTH);
-
-        gameResultArea = new JTextArea(6, 100);
-        gameResultArea.setFont(new Font("Courier", Font.PLAIN, 11));
-        gameResultArea.setForeground(Color.BLACK);
-        gameResultArea.setEditable(false);
-        gameResultArea.setBackground(new Color(240, 240, 240));
-        gameResultArea.setBorder(BorderFactory.createLineBorder(Color.GRAY));
-        gameResultArea.setLineWrap(true);
-        gameResultArea.setWrapStyleWord(true);
-        JScrollPane outputScroll = new JScrollPane(gameResultArea);
-        outputPanel.add(outputScroll, BorderLayout.CENTER);
-
-        bottomPanel.add(outputPanel, BorderLayout.CENTER);
-
-        add(bottomPanel, BorderLayout.SOUTH);
-
-        // 버튼 액션 리스너
         gameCompileButton.addActionListener(e -> compileButtonClicked());
         gameSubmitButton.addActionListener(e -> submitButtonClicked());
         gameNextButton.addActionListener(e -> nextButtonClicked());
+    }
+
+    /** 게이지 바 줄. */
+    private JPanel gaugeRow() {
+        JPanel row = new JPanel(new BorderLayout(12, 0));
+        row.setOpaque(false);
+        row.setAlignmentX(Component.LEFT_ALIGNMENT);
+        row.setMaximumSize(new Dimension(Integer.MAX_VALUE, 28));
+        JLabel title = new JLabel("게이지");
+        title.setFont(new Font("Malgun Gothic", Font.BOLD, 12));
+        title.setForeground(skin.accent());
+        gameGaugeBar = new JProgressBar(0, 100);
+        gameGaugeBar.setValue(50);
+        gameGaugeBar.setBorderPainted(false);
+        gameGaugeBar.setForeground(skin.accent());
+        gameGaugeBar.setBackground(skin.codeBackground());
+        gameGaugeBar.setUI(new BasicProgressBarUI());
+        gameGaugeLabel = new JLabel("50 / 100");
+        gameGaugeLabel.setFont(new Font("Malgun Gothic", Font.BOLD, 13));
+        gameGaugeLabel.setForeground(skin.ink());
+        row.add(title, BorderLayout.WEST);
+        row.add(gameGaugeBar, BorderLayout.CENTER);
+        row.add(gameGaugeLabel, BorderLayout.EAST);
+        return row;
+    }
+
+    /** 입력값 한 줄. */
+    private JPanel inputRow() {
+        JPanel row = new JPanel(new BorderLayout(10, 0));
+        row.setOpaque(false);
+        JLabel label = new JLabel("⌨ 입력값");
+        label.setFont(new Font("Malgun Gothic", Font.BOLD, 13));
+        label.setForeground(skin.accent());
+        row.add(label, BorderLayout.WEST);
+        row.add(gameInputField, BorderLayout.CENTER);
+        return row;
+    }
+
+    /** 제목 + 본문을 담는 글래스 카드(skin.card()). */
+    private JPanel sectionCard(String title, Component body) {
+        JPanel card = panelCard();
+        card.setLayout(new BorderLayout(0, 10));
+        JLabel label = new JLabel(title);
+        label.setFont(new Font("Malgun Gothic", Font.BOLD, 14));
+        label.setForeground(skin.ink());
+        card.add(label, BorderLayout.NORTH);
+        card.add(body, BorderLayout.CENTER);
+        return card;
+    }
+
+    /** 글래스 위에 올리는 투명 텍스트 영역(문제·결과용). */
+    private JTextArea glassTextArea(boolean editable, boolean mono) {
+        JTextArea area = new JTextArea();
+        area.setEditable(editable);
+        area.setOpaque(false);
+        area.setForeground(mono ? skin.codeInk() : skin.ink());
+        area.setFont(mono
+                ? new Font(Font.MONOSPACED, Font.PLAIN, 13)
+                : new Font("Malgun Gothic", Font.PLAIN, 13));
+        area.setLineWrap(true);
+        area.setWrapStyleWord(!mono);
+        return area;
+    }
+
+    /** 채워진 버튼. Theme.button(BasicButtonUI) 기반이라 모든 OS/챕터에서 배경·글자색이 칠해진다. */
+    private JButton filledButton(String text, boolean primary) {
+        JButton button = Theme.button(text);
+        button.setBackground(skin.cardBack());
+        button.setForeground(skin.cardBackInk());
+        // 비활성일 때 Swing 기본은 배경색 기준으로 어둡게 칠하므로, 밝은 글자색을 직접 지정
+        button.setUI(new BasicButtonUI() {
+            @Override
+            protected void paintText(Graphics g, AbstractButton b, Rectangle textRect, String txt) {
+                g.setColor(b.getModel().isEnabled() ? b.getForeground() : skin.cardBackInk());
+                g.setFont(b.getFont());
+                FontMetrics fm = g.getFontMetrics();
+                g.drawString(txt, textRect.x, textRect.y + fm.getAscent());
+            }
+        });
+        if (primary) {
+            button.setBorderPainted(true);
+            button.setBorder(BorderFactory.createCompoundBorder(
+                    BorderFactory.createLineBorder(skin.accent(), 2),
+                    BorderFactory.createEmptyBorder(9, 18, 9, 18)));
+        } else {
+            button.setBorder(BorderFactory.createEmptyBorder(11, 18, 11, 18));
+        }
+        return button;
+    }
+
+    private void styleInputField(JTextField field) {
+        field.setBackground(skin.codeBackground());
+        field.setForeground(skin.codeInk());
+        field.setCaretColor(skin.codeInk());
+        field.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 13));
+        field.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(skin.line()),
+                BorderFactory.createEmptyBorder(8, 10, 8, 10)));
     }
 
     private void startGame() {
@@ -316,13 +284,13 @@ final class HandCodingGamePanel extends GamePanelBase {
                     String result = get();
                     gameResultArea.setText(result);
                     gameMessageLabel.setText("✅ 실행 성공");
-                    gameMessageLabel.setForeground(new Color(50, 205, 50));
+                    gameMessageLabel.setForeground(skin.success());
                 } catch (Exception ex) {
                     JOptionPane.showMessageDialog(HandCodingGamePanel.this,
                         ex.getMessage(), "컴파일 오류", JOptionPane.ERROR_MESSAGE);
                     gameResultArea.setText("");
                     gameMessageLabel.setText("❌ 컴파일 오류");
-                    gameMessageLabel.setForeground(new Color(220, 20, 60));
+                    gameMessageLabel.setForeground(skin.danger());
                 } finally {
                     gameCompileButton.setEnabled(true);
                     gameCompileButton.setText("🔨 컴파일");
@@ -363,14 +331,14 @@ final class HandCodingGamePanel extends GamePanelBase {
 
                     if (isCorrect) {
                         gameMessageLabel.setText("✅ 정답입니다! (+10점) - 다음으로 넘어가세요");
-                        gameMessageLabel.setForeground(new Color(50, 205, 50));
-                        gameNextButton.setText("➡️ 다음");
+                        gameMessageLabel.setForeground(skin.success());
+                        gameNextButton.setText("다음 ▶");
                         gameNextButton.setEnabled(true);
                         gameSubmitButton.setEnabled(false);
                     } else {
                         gameMessageLabel.setText("❌ 오답입니다 (-10점) - 건너뛰거나 다시 시도하세요");
-                        gameMessageLabel.setForeground(new Color(220, 20, 60));
-                        gameNextButton.setText("⏭️ 건너뛰기");
+                        gameMessageLabel.setForeground(skin.danger());
+                        gameNextButton.setText("⏭ 건너뛰기");
                         gameNextButton.setEnabled(true);
                         gameSubmitButton.setEnabled(true);
                     }
@@ -396,7 +364,7 @@ final class HandCodingGamePanel extends GamePanelBase {
 
                 } catch (Exception ex) {
                     gameMessageLabel.setText("❌ 오류: " + ex.getMessage());
-                    gameMessageLabel.setForeground(Color.RED);
+                    gameMessageLabel.setForeground(skin.danger());
                     gameSubmitButton.setEnabled(true);
                 }
             }
