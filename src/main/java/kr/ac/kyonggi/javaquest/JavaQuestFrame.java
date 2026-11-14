@@ -27,7 +27,7 @@ import javax.swing.plaf.basic.BasicButtonUI;
 
 /** Main window styled and navigated like the browser demo, implemented with Swing. */
 public final class JavaQuestFrame extends JFrame {
-    private enum Nav { MAP, COLLECTION, CHARACTER }
+    private enum Nav { HOME, MAP, COLLECTION, CHARACTER }
 
     private final LearningService service;
     private final JPanel shell = new JPanel(new BorderLayout());
@@ -40,6 +40,7 @@ public final class JavaQuestFrame extends JFrame {
     private Nav selectedNav = Nav.MAP;
     private GamePanelBase activeGame;
     private Timer damageFlashTimer;
+    private MatchingGameService matchingGames;
 
     public JavaQuestFrame(LearningService service) {
         super("JAVA QUEST — 기룡이의 자바 월드");
@@ -55,7 +56,7 @@ public final class JavaQuestFrame extends JFrame {
         shell.add(pageHost, BorderLayout.CENTER);
         shell.add(buildBottomNav(), BorderLayout.SOUTH);
         setContentPane(shell);
-        showMap();
+        showHome();
     }
 
     private JPanel buildTopBar() {
@@ -146,6 +147,7 @@ public final class JavaQuestFrame extends JFrame {
         bottomNav.setBackground(Color.WHITE);
         bottomNav.setPreferredSize(new Dimension(1000, 66));
         bottomNav.setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, new Color(229, 234, 243)));
+        bottomNav.add(navButton("⌂   홈", Nav.HOME, this::showHome));
         bottomNav.add(navButton("⌖   월드맵", Nav.MAP, this::showMap));
         bottomNav.add(navButton("▣   도감", Nav.COLLECTION, this::showCollection));
         bottomNav.add(navButton("♧   기룡이", Nav.CHARACTER, this::showCharacter));
@@ -170,7 +172,18 @@ public final class JavaQuestFrame extends JFrame {
     }
 
     void showHome() {
-        showMap();
+        leaveGame();
+        selectedNav = Nav.HOME;
+        setChromeVisible(true);
+        refreshNav();
+        displayPanel(new HomePanel(this, service), false);
+    }
+
+    /** 모험 시작 연출. 애니메이션 중에는 상/하단 메뉴를 숨기고, 끝나면 월드맵으로 넘어간다. */
+    void showTravel() {
+        leaveGame();
+        setChromeVisible(false);
+        displayPanel(new TravelPanel(this::showMap), false);
     }
 
     void showMap() {
@@ -190,15 +203,8 @@ public final class JavaQuestFrame extends JFrame {
 
     private void openStage(int worldNumber, int stageNumber) {
         selectWorld(worldNumber);
-        if (stageNumber == 1 || stageNumber == 3 || stageNumber == 4) {
-            Chapter world = service.chapters().get(worldNumber - 1);
-            showGame(world.missions().get(stageNumber - 1));
-            return;
-        }
-        String title = stageNumber == 2 ? "2단계 · 코드 오류 찾기" : "2단계";
-        JOptionPane.showMessageDialog(this,
-                "이 스테이지 화면은 팀에서 함께 구현 중이에요.\n현재 시연에서는 개념 카드와 내려오는 정답을 플레이할 수 있어요.",
-                title, JOptionPane.INFORMATION_MESSAGE);
+        Chapter world = service.chapters().get(worldNumber - 1);
+        showGame(world.missions().get(stageNumber - 1));
     }
 
     void showCollection() {
@@ -244,6 +250,16 @@ public final class JavaQuestFrame extends JFrame {
         showMap();
     }
 
+    /** 카드 게임 백엔드는 프로그램당 하나(활성 게임 1개 규칙). 처음 쓸 때 data/ 폴더의 txt를 읽는다. */
+    MatchingGameService matchingGames() throws java.io.IOException {
+        if (matchingGames == null) {
+            java.nio.file.Path data = java.nio.file.Path.of("data");
+            matchingGames = new MatchingGameManager(data.resolve("matching-cards.txt"),
+                    data.resolve("matching-hints.txt"), data.resolve("game-results.txt"), null, null);
+        }
+        return matchingGames;
+    }
+
     void showGame(Mission mission) {
         showGame(mission, false);
     }
@@ -255,7 +271,7 @@ public final class JavaQuestFrame extends JFrame {
         try {
             activeGame = switch (mission.type()) {
                 case MATCHING -> new MatchingGamePanel(this, service, mission, challenge);
-                case TYPING -> new TypingGamePanel(this, service, mission);
+                case TYPING -> new ErrorGamePanel(this, service, mission);
                 case STACK -> new CatchGamePanel(this, service, mission, challenge);
                 case HAND_CODING -> new HandCodingGamePanel(this, service, mission);
             };

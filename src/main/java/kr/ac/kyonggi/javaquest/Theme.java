@@ -122,15 +122,58 @@ public final class Theme {
     }
 
     private static BufferedImage loadGiryong() {
-        try (InputStream resource = Theme.class.getResourceAsStream("/kr/ac/kyonggi/javaquest/giryong.png")) {
+        return loadMascot("giryong.png");
+    }
+
+    private static BufferedImage loadMascot(String name) {
+        try (InputStream resource = Theme.class.getResourceAsStream("/kr/ac/kyonggi/javaquest/" + name)) {
             if (resource != null) {
                 return ImageIO.read(resource);
             }
-            Path sourceFile = Path.of("src", "main", "resources", "kr", "ac", "kyonggi", "javaquest", "giryong.png");
+            Path sourceFile = Path.of("src", "main", "resources", "kr", "ac", "kyonggi", "javaquest", name);
             return Files.isRegularFile(sourceFile) ? ImageIO.read(sourceFile.toFile()) : null;
         } catch (IOException exception) {
             return null;
         }
+    }
+
+    private static final java.util.Map<Integer, BufferedImage> CHARACTERS = new java.util.HashMap<>();
+
+    /** 챕터(행성)별 마스코트 이미지. 전용 이미지가 없으면 기본 기룡이를 쓴다. */
+    private static BufferedImage characterFor(int chapter) {
+        return CHARACTERS.computeIfAbsent(chapter, Theme::loadCharacter);
+    }
+
+    private static BufferedImage loadCharacter(int chapter) {
+        String name = switch (chapter) {
+            case 2 -> "giryong-ch2.png";
+            case 3 -> "giryong-ch3.png";
+            case 4 -> "giryong-ch4.png";
+            default -> null;
+        };
+        BufferedImage image = name == null ? null : loadMascot(name);
+        return image != null ? image : GIRYONG;
+    }
+
+    /** 챕터에 맞는 마스코트를 그린다. 전용 이미지가 없으면 기룡이를 그린다. */
+    public static void drawCharacter(Graphics2D graphics, int chapter, int x, int y, int width, int height) {
+        if (width <= 0 || height <= 0) return;
+        BufferedImage image = characterFor(chapter);
+        if (image == null) {
+            drawGiryong(graphics, x, y, width, height);
+            return;
+        }
+        double scale = Math.min(width / (double) image.getWidth(), height / (double) image.getHeight());
+        int drawWidth = Math.max(1, (int) Math.round(image.getWidth() * scale));
+        int drawHeight = Math.max(1, (int) Math.round(image.getHeight() * scale));
+        int drawX = x + (width - drawWidth) / 2;
+        int drawY = y + (height - drawHeight) / 2;
+        Graphics2D mascotGraphics = (Graphics2D) graphics.create();
+        mascotGraphics.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+        mascotGraphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+        mascotGraphics.setRenderingHint(RenderingHints.KEY_ALPHA_INTERPOLATION, RenderingHints.VALUE_ALPHA_INTERPOLATION_QUALITY);
+        mascotGraphics.drawImage(image, drawX, drawY, drawWidth, drawHeight, null);
+        mascotGraphics.dispose();
     }
 
     public static final class Mascot extends JPanel {

@@ -1,0 +1,81 @@
+# chapterId	questionId	type	points	prompt	code	acceptedAnswer	explanation
+1	E201	OX	20	다음 코드는 int 변수에 문자열을 저장하므로 컴파일 오류가 발생한다.	int score = "10";	O	큰따옴표로 감싼 10은 문자열입니다. int score = 10;으로 고칠 수 있습니다.
+1	E202	FILL_BLANK	20	빈칸에 들어갈 자료형을 입력하세요.	___ ready = true;	boolean	참/거짓은 boolean으로 저장합니다.
+1	E203	FIX_CODE	20	문자열을 저장하도록 오른쪽 값은 유지하고 선언 한 줄을 수정하세요.	int name = "Giryong";	String name = "Giryong";	문자열은 String 타입으로 선언합니다. String의 S는 대문자입니다.
+1	E205	FILL_BLANK	20	문자 A 하나를 저장할 자료형을 입력하세요.	___ grade = 'A';	char	작은따옴표로 감싼 문자 하나는 char입니다.
+1	E2006	OX	20	정수끼리 나누면 소수 부분을 버린다.	int n = 7 / 2; // n은 3	O	정수 나눗셈 7 / 2의 결과는 3입니다.
+1	E2007	OX	20	다음 코드는 double에 정수를 대입하므로 컴파일 오류가 난다.	double n = 3;	X	int 값은 double로 자동 확대 변환될 수 있습니다.
+1	E2008	OX	20	다음 float 선언은 컴파일된다.	float rate = 0.5;	X	소수 리터럴은 기본 double입니다. float에는 0.5f를 사용합니다.
+1	E2009	OX	20	다음 코드는 byte 범위를 벗어나 컴파일 오류가 난다.	byte n = 128;	O	byte 범위는 -128부터 127까지입니다.
+1	E2010	OX	20	다음 코드의 n은 1이다.	int n = 7 % 3;	O	%는 나머지 연산자입니다.
+1	E2011	OX	20	다음 출력은 23이다.	System.out.println("2" + 3);	O	한쪽 피연산자가 문자열이면 문자열 연결을 수행합니다.
+1	E2012	OX	20	다음 출력은 5이다.	System.out.println(2 + 3 + "!");	X	왼쪽부터 계산하여 문자열 5!가 출력됩니다.
+1	E2013	OX	20	지역변수는 초기화하지 않아도 기본값 0으로 읽을 수 있다.	int n; System.out.println(n);	X	지역변수는 읽기 전에 반드시 초기화해야 합니다.
+1	E2014	OX	20	final 변수를 초기화한 후 다시 대입할 수 있다.	final int n = 1; n = 2;	X	final 변수는 한 번 대입된 뒤 다른 값을 대입할 수 없습니다.
+1	E2036	FILL_BLANK	20	정수형 자료형을 채우세요.	___ score = 10;	int	int는 정수를 저장하는 기본형입니다.
+1	E2037	FILL_BLANK	20	소수 3.14를 그대로 저장할 기본 자료형을 채우세요.	___ pi = 3.14;	double	접미사가 없는 소수 리터럴은 double입니다.
+1	E2038	FILL_BLANK	20	문자열을 저장할 클래스 이름을 채우세요.	___ title = "Java";	String	String은 문자열을 표현하며 S는 대문자입니다.
+1	E2071	FIX_CODE	20	정수 10을 저장하도록 큰따옴표만 제거하고 한 줄 전체를 제출하세요.	int score = "10";	int score = 10;	int 변수에는 정수 리터럴을 대입합니다.
+1	E2072	FIX_CODE	20	float에 맞게 숫자 끝에 소문자 f를 추가하고 한 줄 전체를 제출하세요.	float rate = 0.5;	float rate = 0.5f;	소문자 f 접미사는 float 리터럴을 만듭니다.
+1	E2073	FIX_CODE	20	문자 한 개를 저장하도록 큰따옴표를 작은따옴표로 바꾸세요.	char grade = "A";	char grade = 'A';	char 리터럴은 작은따옴표를 사용합니다.
+1	E2074	FIX_CODE	20	문자열을 저장하도록 작은따옴표를 큰따옴표로 바꾸세요.	String word = 'Java';	String word = "Java";	여러 문자로 된 문자열은 큰따옴표로 감쌉니다.
+2	E204	OX	20	ready가 boolean 변수라면 다음 조건문은 문법적으로 컴파일할 수 있다.	if (ready = true) { System.out.println("GO"); }	O	boolean 대입식의 결과도 boolean이므로 컴파일됩니다. 비교를 의도했다면 논리 오류일 수 있습니다.
+2	E2015	OX	20	다음 n은 2이다.	int n = (int) 2.9;	O	실수에서 정수로 캐스팅하면 소수 부분을 버립니다.
+2	E2016	OX	20	다음 코드에서 if 본문은 실행되지 않는다.	boolean ready = false; if (ready) { System.out.println("GO"); }	O	조건이 false이면 if 본문을 건너뜁니다.
+2	E2017	OX	20	다음 조건식은 컴파일된다.	int n = 1; if (n) { System.out.println(n); }	X	Java의 if 조건은 boolean이어야 합니다.
+2	E2018	OX	20	다음 반복문의 출력 횟수는 3회이다.	for (int i = 0; i < 3; i++) { System.out.println(i); }	O	i가 0, 1, 2일 때 본문을 실행합니다.
+2	E2019	OX	20	do-while은 조건이 처음부터 false여도 본문을 한 번 실행한다.	do { System.out.println("A"); } while (false);	O	do-while은 본문을 실행한 뒤 조건을 검사합니다.
+2	E2020	OX	20	break는 가장 가까운 반복문을 종료한다.	for (int i = 0; i < 3; i++) { break; }	O	레이블 없는 break는 가장 가까운 반복문 또는 switch를 벗어납니다.
+2	E2021	OX	20	다음 배열의 유효 인덱스에는 3이 포함된다.	int[] a = new int[3];	X	길이가 3이면 유효 인덱스는 0부터 2까지입니다.
+2	E2022	OX	20	다음 배열 요소의 초기값은 모두 0이다.	int[] a = new int[3];	O	int 배열 요소는 기본값 0으로 초기화됩니다.
+2	E2023	OX	20	배열의 길이는 다음처럼 length() 메서드로 얻는다.	int[] a = {1, 2}; int n = a.length();	X	배열은 length 필드로 길이를 조회합니다.
+2	E2044	FILL_BLANK	20	if 조건이 false일 때 실행할 키워드를 채우세요.	if (ready) { start(); } ___ { stop(); }	else	ready는 boolean이며 else는 if 조건이 거짓일 때 실행합니다.
+2	E2045	FILL_BLANK	20	반복문의 초기화에서 int i=0을 만들고 싶다. 빈칸만 채우세요.	for (___; i < 3; i++) { System.out.println(i); }	int i = 0	for의 첫 부분에서 반복 변수를 선언하고 초기화합니다.
+2	E2046	FILL_BLANK	20	현재 반복의 나머지 본문을 건너뛰는 키워드를 채우세요.	for (int i = 0; i < 5; i++) { if (i == 2) ___; System.out.println(i); }	continue	continue는 해당 회차의 나머지 실행을 건너뜁니다.
+2	E2047	FILL_BLANK	20	반복문을 완전히 빠져나가는 키워드를 채우세요.	while (true) { ___; }	break	break는 가장 가까운 반복문을 종료합니다.
+2	E2048	FILL_BLANK	20	int 배열 a의 요소 수를 얻는 필드 이름을 채우세요.	int n = a.___;	length	배열 길이는 메서드가 아니라 length 필드입니다.
+2	E2049	FILL_BLANK	20	배열의 첫 요소에 접근할 인덱스를 채우세요.	int[] a = {10, 20}; int first = a[___];	0	Java 배열 인덱스는 0부터 시작합니다.
+2	E2079	FIX_CODE	20	0부터 2까지 출력하도록 조건의 <=만 <로 바꾸세요.	for (int i = 0; i <= 3; i++) { System.out.println(i); }	for (int i = 0; i < 3; i++) { System.out.println(i); }	i < 3은 0, 1, 2만 포함합니다.
+2	E2080	FIX_CODE	20	int[] a = {10, 20, 30};의 마지막 요소를 읽도록 인덱스만 고치세요.	int last = a[3];	int last = a[2];	길이 3인 배열의 마지막 인덱스는 2입니다.
+2	E2081	FIX_CODE	20	int 배열 a의 길이 조회에서 불필요한 괄호를 제거하세요.	int n = a.length();	int n = a.length;	배열은 length 필드를 제공합니다.
+2	E2100	FIX_CODE	20	for-each에서 int 배열 a의 요소를 받을 자료형만 고치세요.	for (String n : a) { System.out.println(n); }	for (int n : a) { System.out.println(n); }	int[]의 각 요소는 int이므로 반복 변수도 int로 받을 수 있습니다.
+3	E2024	OX	20	String은 생성 후 내용을 직접 변경할 수 없는 불변 객체이다.	String s = "Java"; s.toUpperCase();	O	문자열 변환 메서드는 결과 문자열을 반환하며 원본을 변경하지 않습니다.
+3	E2025	OX	20	문자열의 내용 비교에는 equals를 사용한다.	boolean same = "Java".equals(new String("Java"));	O	equals는 문자열 내용을 비교합니다. ==는 참조를 비교합니다.
+3	E2026	OX	20	다음 메서드 선언은 클래스 안에서 유효하다.	int add(int a, int b) { return a + b; }	O	int 반환형에 맞게 정수 합을 반환합니다.
+3	E2027	OX	20	반환형만 다르게 하면 동일 매개변수의 메서드를 오버로딩할 수 있다.	int get() { return 1; } double get() { return 1.0; }	X	반환형만으로 오버로딩을 구분할 수 없습니다.
+3	E2028	OX	20	생성자 이름은 클래스 이름과 같고 반환형을 선언하지 않는다.	class Pet { Pet() {} }	O	생성자는 객체 초기화에 사용되며 반환형이 없습니다.
+3	E2050	FILL_BLANK	20	문자열 s의 길이를 구할 메서드 이름을 채우세요.	int n = s.___();	length	String은 length() 메서드를 제공합니다.
+3	E2051	FILL_BLANK	20	문자열 s의 내용을 비교할 메서드 이름을 채우세요.	boolean ok = s.___("Java");	equals	s가 null이 아니라면 equals로 문자열 내용을 비교할 수 있습니다.
+3	E2052	FILL_BLANK	20	문자열의 두 번째 문자를 얻을 인덱스를 채우세요.	char c = "Java".charAt(___);	1	0부터 세므로 두 번째 문자의 인덱스는 1입니다.
+3	E2053	FILL_BLANK	20	메서드에서 값을 돌려주는 키워드를 채우세요.	int twice(int n) { ___ n * 2; }	return	return은 메서드 실행을 마치고 값을 반환합니다.
+3	E2054	FILL_BLANK	20	반환값이 없는 메서드의 반환형을 채우세요.	___ greet() { System.out.println("Hi"); }	void	void는 반환값이 없음을 나타냅니다.
+3	E2055	FILL_BLANK	20	객체를 생성하는 키워드를 채우세요.	Pet pet = ___ Pet();	new	Pet에 접근 가능한 기본 생성자가 있다고 가정합니다. new로 객체를 생성합니다.
+3	E2056	FILL_BLANK	20	현재 객체를 가리키는 키워드를 채우세요.	void setName(String name) { ___.name = name; }	this	클래스에 name 필드가 있을 때 this.name은 현재 객체의 필드입니다.
+3	E2060	FILL_BLANK	20	같은 클래스 내부에서만 접근 가능한 제한자를 채우세요.	___ int score;	private	private은 선언된 클래스 내부 접근을 기본으로 합니다.
+3	E2061	FILL_BLANK	20	객체마다 따로 두지 않고 클래스에 소속시킬 키워드를 채우세요.	___ int count = 0;	static	필드에 static을 붙이면 클래스 필드가 됩니다.
+3	E2066	FILL_BLANK	20	같은 클래스의 인수 없는 생성자를 호출하세요.	Dog(int age) { ___(); }	this	this()는 같은 클래스의 다른 생성자를 호출합니다.
+3	E2082	FIX_CODE	20	String s의 길이 조회에 필요한 괄호를 추가하세요.	int n = s.length;	int n = s.length();	String은 length() 메서드를 제공합니다.
+3	E2085	FIX_CODE	20	int 값을 반환하므로 메서드 반환형만 int로 고치세요.	void twice(int n) { return n * 2; }	int twice(int n) { return n * 2; }	값을 반환하는 메서드에는 해당 반환형이 필요합니다.
+3	E2087	FIX_CODE	20	인스턴스 생성에 필요한 new만 추가하세요.	Pet p = Pet();	Pet p = new Pet();	Pet에 기본 생성자가 있다면 new Pet()으로 생성합니다.
+3	E2088	FIX_CODE	20	Pet 클래스 안의 생성자가 되도록 void만 제거하세요.	void Pet() {}	Pet() {}	반환형이 붙으면 생성자가 아니라 일반 메서드가 됩니다.
+3	E2089	FIX_CODE	20	name 필드에 매개변수를 저장하도록 왼쪽에 this.를 붙이세요.	void setName(String name) { name = name; }	void setName(String name) { this.name = name; }	왼쪽 this.name은 필드, 오른쪽 name은 매개변수입니다.
+4	E2029	OX	20	클래스는 여러 클래스를 동시에 extends할 수 있다.	class C extends A, B {}	X	Java 클래스는 하나의 클래스만 직접 상속할 수 있습니다.
+4	E2030	OX	20	상위 클래스 참조 변수로 하위 클래스 객체를 가리킬 수 있다.	class A {} class B extends A {} // A x = new B();	O	하위 타입 객체를 상위 타입 참조에 대입하는 업캐스팅이 가능합니다.
+4	E2031	OX	20	상위 메서드를 재정의할 때 접근 범위를 더 좁힐 수 있다.	class A { public void run() {} } class B extends A { protected void run() {} }	X	오버라이딩 메서드의 접근 범위를 더 좁힐 수 없습니다.
+4	E2032	OX	20	추상 클래스는 new로 직접 인스턴스화할 수 있다.	abstract class Pet {} // new Pet();	X	추상 클래스 자체는 직접 인스턴스화할 수 없습니다.
+4	E2033	OX	20	부모 클래스의 private 필드를 자식 클래스에서 이름으로 직접 읽을 수 있다.	class Dog extends Animal { int read() { return age; } }	X	Animal의 age가 private이면 자식 클래스에서 직접 접근할 수 없습니다.
+4	E2034	OX	20	부모 클래스의 생성자는 자식 클래스에 상속된다.	class Dog extends Animal {}	X	생성자는 상속되지 않습니다. 자식 생성자는 부모 생성자를 호출합니다.
+4	E2057	FILL_BLANK	20	부모 클래스의 생성자를 호출할 키워드를 채우세요.	Child() { ___(); }	super	Child의 부모에 접근 가능한 기본 생성자가 있을 때 super()로 호출합니다.
+4	E2058	FILL_BLANK	20	클래스를 상속할 키워드를 채우세요.	class Dog ___ Animal {}	extends	Animal이 상속 가능한 클래스라면 extends로 상속합니다.
+4	E2063	FILL_BLANK	20	추상 메서드 선언에 필요한 키워드를 채우세요.	abstract class Pet { public ___ void sound(); }	abstract	본문 없이 선언하는 추상 메서드에 abstract를 붙입니다.
+4	E2064	FILL_BLANK	20	오버라이딩 확인용 어노테이션 이름을 채우세요.	@___ public String toString() { return "Pet"; }	Override	@Override는 상위 메서드 재정의 여부를 컴파일러가 확인하게 합니다.
+4	E2065	FILL_BLANK	20	부모의 인수 없는 생성자를 명시적으로 호출하세요.	Dog() { ___(); }	super	super()는 부모의 인수 없는 생성자를 호출합니다.
+4	E2067	FILL_BLANK	20	부모에 정의된 public speak 메서드를 호출하세요.	void greet() { ___.speak(); }	super	super.speak()는 부모 클래스의 메서드를 호출합니다.
+4	E2068	FILL_BLANK	20	하위 클래스에서 접근할 수 있는 접근 제어자를 채우세요.	___ int age;	protected	protected 멤버는 하위 클래스에서 상속을 통해 접근할 수 있습니다.
+4	E2069	FILL_BLANK	20	상속할 수 없는 클래스로 선언하는 키워드를 채우세요.	___ class Pet {}	final	final 클래스는 상속할 수 없습니다.
+4	E2070	FILL_BLANK	20	부모의 public int age()를 재정의할 때 반환형을 채우세요.	public ___ age() { return 3; }	int	부모 메서드의 반환형이 기본형 int이면 자식도 int를 사용합니다.
+4	E2090	FIX_CODE	20	Animal 클래스를 상속하도록 implements를 고치세요.	class Dog implements Animal {}	class Dog extends Animal {}	클래스 상속은 extends입니다. Animal에는 접근 가능한 기본 생성자가 있다고 가정합니다.
+4	E2091	FIX_CODE	20	Dog가 Animal 하나만 상속하도록 쉼표와 Pet을 제거하세요.	class Dog extends Animal, Pet {}	class Dog extends Animal {}	Java 클래스는 직접 부모 클래스를 하나만 둘 수 있습니다.
+4	E2092	FIX_CODE	20	public 부모 메서드 run을 재정의하도록 private만 public으로 고치세요.	private void run() {}	public void run() {}	재정의 시 부모보다 접근 범위를 좁힐 수 없습니다.
+4	E2093	FIX_CODE	20	Dog 클래스의 생성자 이름에서 dog의 대소문자를 고치세요.	dog() {}	Dog() {}	생성자 이름은 클래스 이름과 대소문자까지 같아야 합니다.
+4	E2098	FIX_CODE	20	부모 Animal(int age)를 호출하도록 super에 age를 전달하세요.	Dog(int age) { super(); }	Dog(int age) { super(age); }	부모에 인수 없는 생성자가 없으면 맞는 인수로 생성자를 호출해야 합니다.

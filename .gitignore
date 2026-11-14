@@ -26,3 +26,9 @@ replay_pid*
 # Local build outputs
 build/
 bin/
+out/
+
+# Runtime-generated (do not commit)
+temp_code/
+data/game-results.txt
+data/errorgame/results-local.txt

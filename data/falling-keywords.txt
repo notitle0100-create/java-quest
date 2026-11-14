@@ -1,0 +1,137 @@
+topicId	keyword
+CH1_TERM	배열
+CH1_TERM	인덱스
+CH1_TERM	arr.length
+CH1_TERM	str.length()
+CH1_TERM	배열 생성
+CH1_TERM	2차원 배열
+CH1_TERM	비정방형 배열
+CH1_TERM	for-each
+CH1_TERM	자동 타입 변환
+CH1_TERM	형변환
+CH1_TERM	기본 타입
+CH1_TERM	매개변수
+CH1_TERM	반환값
+CH1_TERM	메소드 오버로딩
+CH1_TERM	equals
+CH1_TERM	contentEquals
+CH1_TERM	substring
+CH1_TERM	charAt
+CH1_TERM	스트링 불변
+CH1_TERM	스트링 배열
+CH1_TERM	null 초기화
+CH1_TERM	KISS
+CH1_TERM	byte
+CH1_TERM	long
+CH1_TERM	double
+CH1_TERM	boolean
+CH2_TERM	클래스
+CH2_TERM	객체
+CH2_TERM	필드
+CH2_TERM	this
+CH2_TERM	생성자
+CH2_TERM	캡슐화
+CH2_TERM	private
+CH2_TERM	ArrayList
+CH2_TERM	제네릭
+CH2_TERM	var
+CH2_TERM	add()
+CH2_TERM	get()
+CH2_TERM	remove()
+CH2_TERM	indexOf()
+CH2_TERM	isEmpty()
+CH2_TERM	size()
+CH2_TERM	경계값
+CH2_TERM	matches()
+CH2_TERM	split()
+CH2_TERM	parseInt()
+CH2_TERM	nextLine()
+CH2_TERM	switch
+CH2_TERM	SRP
+CH2_TERM	OCP
+CH2_TERM	DRY
+CH2_TERM	통합검색
+CH2_TERM	멀티키워드
+CH2_TERM	제외키워드
+CH2_TERM	부분 일치
+CH2_TERM	InputMismatchException
+CH3_TERM	연관관계
+CH3_TERM	0..n
+CH3_TERM	0..1
+CH3_TERM	참조 필드
+CH3_TERM	findStudent()
+CH3_TERM	findLecture()
+CH3_TERM	setTeam()
+CH3_TERM	containsLecture()
+CH3_TERM	matchDays()
+CH3_TERM	registeredList
+CH3_TERM	this 전달
+CH3_TERM	갓 클래스
+CH3_TERM	UML
+CH3_TERM	클래스 다이어그램
+CH3_TERM	시퀀스 다이어그램
+CH3_TERM	다단계 메뉴
+CH3_TERM	지역변수 초기화
+CH3_TERM	필드 기본값
+CH3_TERM	소속팀
+CH3_TERM	수강신청
+CH3_TERM	팀 클래스
+CH3_TERM	과목 클래스
+CH4_TERM	상속
+CH4_TERM	extends
+CH4_TERM	super()
+CH4_TERM	슈퍼 클래스
+CH4_TERM	서브 클래스
+CH4_TERM	protected
+CH4_TERM	업캐스팅
+CH4_TERM	다운캐스팅
+CH4_TERM	오버라이딩
+CH4_TERM	@Override
+CH4_TERM	동적 바인딩
+CH4_TERM	가상함수
+CH4_TERM	다형성
+CH4_TERM	인터페이스
+CH4_TERM	implements
+CH4_TERM	Manageable
+CH4_TERM	Manager
+CH4_TERM	Factory
+CH4_TERM	create()
+CH4_TERM	구체 클래스
+CH4_TERM	추상 타입
+CH4_TERM	hasNext()
+CH4_TERM	FileNotFoundException
+CH4_TERM	openFile()
+CH4_TERM	Object
+CH4_TERM	생성자 호출 체인
+CH1_MISTAKE	int a[10]
+CH1_MISTAKE	arr.length()
+CH1_MISTAKE	arr.size()
+CH1_MISTAKE	str.length
+CH1_MISTAKE	arr.add(3)
+CH1_MISTAKE	인덱스는 1부터
+CH1_MISTAKE	int w = 5 / 2.0
+CH1_MISTAKE	a.equal(b)
+CH1_MISTAKE	str.charAt[0]
+CH1_MISTAKE	String s = 'abc'
+CH1_MISTAKE	arr.length = 3
+CH2_MISTAKE	list.length
+CH2_MISTAKE	list.push(x)
+CH2_MISTAKE	list.append(x)
+CH2_MISTAKE	ArrayList<int>
+CH2_MISTAKE	Student s = Student()
+CH2_MISTAKE	s1->name
+CH2_MISTAKE	stList.get[0]
+CH2_MISTAKE	nextInt()로 '-' 읽기
+CH2_MISTAKE	start 초과 end 이하
+CH3_MISTAKE	과목이 수강생 보유
+CH3_MISTAKE	Lecture.students
+CH3_MISTAKE	get(studentNumber)
+CH3_MISTAKE	int x; print(x)
+CH3_MISTAKE	학생 번호는 0부터
+CH3_MISTAKE	팀 하나에 학생 1명
+CH4_MISTAKE	new Manageable()
+CH4_MISTAKE	Person p로 major 접근
+CH4_MISTAKE	오버라이딩=컴파일 타임
+CH4_MISTAKE	오버로딩=실행 시간
+CH4_MISTAKE	private을 자식이 접근
+CH4_MISTAKE	super()를 맨 끝에 호출

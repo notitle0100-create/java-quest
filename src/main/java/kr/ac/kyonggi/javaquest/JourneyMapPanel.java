@@ -345,6 +345,7 @@ final class JourneyMapPanel extends JPanel {
 
         void setPlanet(PlanetTheme nextPlanet) {
             planet = nextPlanet;
+            mascot.setChapter(selectedWorld);
             boolean darkSky = planet.kind != PlanetKind.EARTH;
             for (JLabel label : stageTags) label.setForeground(darkSky ? new Color(255, 204, 147) : new Color(103, 119, 145));
             for (JLabel label : stageNames) label.setForeground(darkSky ? new Color(250, 247, 255) : new Color(35, 50, 82));
@@ -1065,14 +1066,23 @@ final class JourneyMapPanel extends JPanel {
             Color orb) { }
 
     private static final class MascotMarker extends JPanel {
+        private int chapter = 1;
+
         MascotMarker() { setOpaque(false); }
+
+        void setChapter(int chapter) {
+            if (this.chapter != chapter) {
+                this.chapter = chapter;
+                repaint();
+            }
+        }
 
         @Override
         protected void paintComponent(Graphics graphics) {
             Graphics2D g = (Graphics2D) graphics.create();
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-            Theme.drawGiryong(g, 0, 0, getWidth(), getHeight());
+            Theme.drawCharacter(g, chapter, 0, 0, getWidth(), getHeight());
             g.dispose();
         }
     }

@@ -1,0 +1,73 @@
+# chapterId	level	pairId	codeCard	conceptCard	explanation
+1	EASY	1-E1	int[] a = new int[5];	크기 5인 정수 배열 생성	배열은 선언과 생성이 별도 단계이며, 크기는 new 뒤에서 정한다.
+1	EASY	1-E2	a.length	배열의 크기를 나타내는 필드	length는 메소드가 아닌 필드라서 괄호 없이 쓴다.
+1	EASY	1-E3	(int)(w / 20.0)	명시적 형변환(캐스팅)	double 결과를 int에 넣으려면 (int)로 직접 변환해야 한다.
+1	EASY	1-E4	for (int x : arr)	원소를 차례로 읽는 for-each	배열을 읽기만 할 때는 for-each가 간결하다.
+1	EASY	1-E5	s1.equals(s2)	두 스트링의 값 비교	==는 참조를 비교하므로 스트링 값 비교는 equals를 쓴다.
+1	EASY	1-E6	long n = 10;	자동 타입 변환 (int → long)	작은 타입에서 큰 타입으로는 자동으로 변환된다.
+1	CHALLENGE	1-C1	int intArray[10];	컴파일 오류: 선언에 크기를 씀	자바는 선언에 크기를 쓰지 않고 new int[10]에서 크기를 정한다.
+1	CHALLENGE	1-C2	newArray = array;	값이 아니라 참조를 복사	두 변수가 같은 배열을 가리키므로 하나를 바꾸면 둘 다 바뀐 것처럼 보인다.
+1	CHALLENGE	1-C3	s.substring(0, 3)	0~2번 글자로 만든 새 스트링	substring의 시작은 포함, 끝은 미만이다.
+1	CHALLENGE	1-C4	s.charAt(0)	지정한 위치의 한 글자 반환	charAt은 인덱스 위치의 char 하나를 돌려준다.
+1	CHALLENGE	1-C5	new int[3][]	행마다 열 개수가 다른 비정방형 배열	열 크기를 비워 두고 행마다 따로 생성하면 비정방형 배열이 된다.
+1	CHALLENGE	1-C6	m[1].length	1번 행의 열 개수	2차원 배열은 배열의 배열이므로 m[1]도 하나의 배열이다.
+1	CHALLENGE	1-C7	add(1, 2) / add(1.5, 2.5)	메소드 오버로딩	같은 이름의 메소드를 매개변수 타입·개수를 달리해 여러 개 정의한다.
+1	CHALLENGE	1-C8	new String[3]	요소가 모두 null인 스트링 배열	스트링 배열은 객체 참조의 배열이라 처음 요소는 null이다.
+1	CHALLENGE	1-C9	7 / 2	결과 3 (소수점 이하 잘림)	정수끼리 나누면 소수점 이하가 잘린다.
+1	CHALLENGE	1-C10	rowSum = 0; // 행마다	행별 합계를 행마다 다시 초기화	행별 합계는 새 행을 시작할 때마다 0으로 초기화해야 한다.
+1	CHALLENGE	1-C11	if (x > 0) return 1; }	모든 경로에서 return하지 않아 오류	반환값이 있는 함수는 모든 경로에서 return해야 한다.
+1	CHALLENGE	1-C12	line.substring(1);	불변: 원본 스트링은 바뀌지 않음	스트링은 불변이라 substring 결과를 변수에 받아야 쓸 수 있다.
+2	EASY	2-E1	class Student { }	필드와 메소드를 묶은 클래스	클래스는 필드(데이터)와 메소드(함수)의 모임이다.
+2	EASY	2-E2	new Student()	객체 생성 (메모리 할당)	new는 클래스의 필드에 대한 메모리를 할당해 객체를 만든다.
+2	EASY	2-E3	this.name = name;	메소드를 호출한 객체 자신의 필드	this는 메소드를 호출한 객체 자신을 가리키며 자동으로 전달된다.
+2	EASY	2-E4	ArrayList<Student> list	크기 제약 없이 객체를 담는 리스트	ArrayList는 길이를 미리 정하지 않고 요소를 추가·관리한다.
+2	EASY	2-E5	list.add(st);	ArrayList에 요소 추가	add는 리스트 맨 뒤에 요소를 추가한다.
+2	EASY	2-E6	st.matches(kwd)	키워드가 자기 데이터와 맞는지 확인	학생이 비교 메소드를 제공하고 학과는 학생에게 물어본다(SRP).
+2	CHALLENGE	2-C1	stList = new Student[n];	참조 배열만 생성 (요소는 null)	객체 배열을 생성해도 학생 객체는 아직 없고 요소는 null이다.
+2	CHALLENGE	2-C2	stList[i] = new Student();	배열 요소에 실제 객체 생성	요소마다 new로 객체를 만들어 넣어야 한다.
+2	CHALLENGE	2-C3	void read(Scanner scan)	스캐너를 매개변수로 받는 입력 메소드	학생은 Main의 scan 필드를 모르므로 매개변수로 받는다.
+2	CHALLENGE	2-C4	Student(String name) { }	만들면 디폴트 생성자가 사라짐	매개변수 생성자를 하나라도 만들면 디폴트 생성자는 자동으로 생기지 않는다.
+2	CHALLENGE	2-C5	private int score;	캡슐화: 클래스 안에서만 접근	필드를 private으로 숨기고 메소드로 접근하게 한다.
+2	CHALLENGE	2-C6	"" + id	int 학번을 스트링으로 통일	int와 String은 타입이 달라 스트링으로 바꿔 비교한다.
+2	CHALLENGE	2-C7	kwd.substring(1)	제외 키워드의 '-'를 떼기	제외 키워드는 앞의 '-'를 떼고 비교해야 한다.
+2	CHALLENGE	2-C8	name.equals(k) || phone.equals(k)	통합 검색 (OR)	통합 검색은 필드 중 하나라도 매치되면 찾는다.
+2	CHALLENGE	2-C9	matches(k1) && matches(k2)	멀티 키워드 검색 (AND)	멀티 키워드 검색은 모든 키워드가 매치되어야 한다.
+2	CHALLENGE	2-C10	var list = new ArrayList<Student>();	우변으로 타입을 정하는 지역변수	var는 지역변수에만 쓰며 우변의 객체 생성으로 타입이 정해진다.
+2	CHALLENGE	2-C11	switch (menu) { case 1: }	값이 적고 겹치지 않을 때의 다중 분기	메뉴처럼 값이 몇 개 안 되는 분기는 switch로 처리한다.
+2	CHALLENGE	2-C12	scan.nextInt() ← "abc"	InputMismatchException 발생	숫자가 아닌 입력을 nextInt()로 읽으면 예외가 발생한다.
+3	EASY	3-E1	Team myTeam;	학생이 소속 팀 객체를 참조 (0..1)	참조 필드 하나는 클래스 다이어그램에서 0..1로 표시한다.
+3	EASY	3-E2	ArrayList<Lecture> registeredList	학생이 수강하는 과목 리스트 (0..n)	참조 리스트는 0..n 연관관계이다.
+3	EASY	3-E3	st.setTeam(this);	학생의 소속 팀을 이 팀으로 설정	팀이 입력을 읽을 때 자기 자신(this)을 학생에게 알려 준다.
+3	EASY	3-E4	findStudent(num)	번호로 학생 객체를 찾는 학과 메소드	학생 리스트를 가진 학과가 찾는 일을 맡는다.
+3	EASY	3-E5	findLecture(code)	과목코드로 과목 객체 찾기	과목 리스트를 가진 학과가 과목 객체를 찾아 돌려준다.
+3	EASY	3-E6	st.containsLecture(lec)	학생이 그 과목을 수강하는지 확인	수강 정보는 학생이 갖고 있으므로 학생에게 물어본다.
+3	CHALLENGE	3-C1	list.get(num - 1)	번호(1부터)를 인덱스(0부터)로	학생 번호는 1부터, ArrayList 인덱스는 0부터 시작한다.
+3	CHALLENGE	3-C2	t.read(scan, this)	학과가 자기 자신을 팀에 넘겨줌	팀이 findStudent를 쓰려면 학과가 this를 매개변수로 넘겨야 한다.
+3	CHALLENGE	3-C3	if (code.equals("0")) break;	과목코드 "0"이면 입력 종료	과목 코드를 연속으로 읽다가 "0"이면 멈추며, 문자열은 equals로 비교한다.
+3	CHALLENGE	3-C4	int count; count++;	초기화 안 한 지역변수 → 컴파일 오류	지역변수는 사용 전에 반드시 초기화해야 한다.
+3	CHALLENGE	3-C5	class A { int count; }	필드는 기본값 0으로 초기화	필드는 초기화하지 않아도 0 또는 null을 가진다.
+3	CHALLENGE	3-C6	print(boolean bDetail)	오버로딩으로 상세 출력 여부 구분	과목까지 출력할지는 매개변수가 다른 print로 구분한다.
+3	CHALLENGE	3-C7	readLectures(); readStudents();	과목을 먼저 읽어야 수강과목을 찾음	학생의 과목 코드를 과목 객체로 바꾸려면 과목이 먼저 있어야 한다.
+3	CHALLENGE	3-C8	if (st.containsLecture(lecture)) st.print();	과목별 수강생을 검색으로 구함	과목은 수강생을 갖지 않으므로 학생들에게 물어 찾는다.
+3	CHALLENGE	3-C9	class Department { /* 전부 */ }	너무 많은 일을 맡은 갓 클래스	SRP에 따라 입력·출력·검색 클래스로 나눈다.
+3	CHALLENGE	3-C10	members.add(st);	팀이 학생 객체 참조를 저장	번호 대신 객체 참조를 저장하면 출력·검색 때 다시 찾지 않아도 된다.
+3	CHALLENGE	3-C11	st.matchDays("월")	학생이 과목들에게 요일을 물어 확인	학생은 요일을 모르므로 수강 과목에게 하나씩 물어본다.
+3	CHALLENGE	3-C12	y.year != x.year	타 학년 수강생을 세는 조건	과목의 개설 학년과 학생의 학년이 다르면 인원을 센다.
+4	EASY	4-E1	class EBook extends Book	슈퍼 클래스를 상속	extends로 부모 클래스의 필드·메소드를 물려받는다.
+4	EASY	4-E2	super(title);	슈퍼 클래스 생성자 호출	super(...)는 서브 클래스 생성자의 첫 줄에서 슈퍼 생성자를 선택한다.
+4	EASY	4-E3	@Override	오버라이드 조건을 컴파일러가 검사	@Override를 붙이면 시그너처가 다를 때 컴파일 오류로 알려 준다.
+4	EASY	4-E4	interface Manageable	메소드 표준만 정한 인터페이스	인터페이스는 메소드 선언만 가지고 클래스의 표준을 정한다.
+4	EASY	4-E5	class Book implements Manageable	인터페이스를 구현	implements로 인터페이스의 메소드를 모두 구현한다.
+4	EASY	4-E6	protected int price;	다른 패키지의 서브 클래스도 접근 가능	protected는 같은 패키지와 서브 클래스에서 접근할 수 있다.
+4	CHALLENGE	4-C1	Book b = new EBook();	업캐스팅 (자동 변환)	서브 클래스 객체를 슈퍼 클래스 타입으로 받는 것은 자동이다.
+4	CHALLENGE	4-C2	(Lecture) find(code)	다운캐스팅 (명시적 변환)	find가 Manageable을 돌려주므로 Lecture로 쓰려면 다운캐스팅한다.
+4	CHALLENGE	4-C3	b.print(); // b는 EBook	실제 객체의 print 호출 (동적 바인딩)	참조 타입이 아니라 실제 객체 타입의 메소드가 실행된다.
+4	CHALLENGE	4-C4	new Manageable()	컴파일 오류: 인터페이스는 생성 불가	new는 구체 클래스로만 할 수 있다.
+4	CHALLENGE	4-C5	Manageable create();	객체를 만들어 주는 Factory 메소드	Manager는 Factory의 create()로 객체를 생성한다.
+4	CHALLENGE	4-C6	while (file.hasNext())	파일에 읽을 데이터가 남았는지 검사	hasNext()는 파일 끝이면 false를 돌려준다.
+4	CHALLENGE	4-C7	new Scanner(new File("a.txt"))	없으면 FileNotFoundException	파일이 없거나 열 수 없으면 예외가 발생한다.
+4	CHALLENGE	4-C8	file.close();	다 읽은 파일 닫기	파일 입력이 끝나면 close()로 닫는다.
+4	CHALLENGE	4-C9	void printBookType()	종류별로 재정의하는 가상함수	print 안에 종류를 직접 쓰지 않고 오버라이드된 메소드로 출력한다.
+4	CHALLENGE	4-C10	class Department extends Manager	공통 관리 코드를 상속받은 학과	readAll·printAll·search·find를 Manager에서 물려받아 재사용한다.
+4	CHALLENGE	4-C11	static class LectureFactory	두 번째 팩토리를 위한 내부 클래스	create()는 하나뿐이라 다른 종류의 팩토리는 내부 클래스로 만든다.
+4	CHALLENGE	4-C12	public void print() { }	인터페이스 메소드는 public으로 구현	인터페이스 메소드는 항상 public이므로 구현할 때도 public이어야 한다.

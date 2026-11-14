@@ -10,11 +10,14 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.GridLayout;
+import java.io.IOException;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 import javax.swing.BorderFactory;
+import javax.swing.JOptionPane;
+import teamapi.v1.Choice;
+import teamapi.v1.GameResult;
+import teamapi.v1.Question;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
@@ -36,18 +39,35 @@ final class MatchingGamePanel extends GamePanelBase {
     private boolean locked;
     private int matched;
     private Timer mismatchTimer;
+    private final JLabel hintLabel;
+    private MatchingGameService games;
+    private String gameId;
+    private String questionId;
+    private boolean ended;
 
     MatchingGamePanel(JavaQuestFrame frame, LearningService service, Mission mission, boolean challenge) {
         super(frame, service, mission);
         this.challenge = challenge;
-        List<Map.Entry<String, String>> concepts = new ArrayList<>(mission.matchingPairs().entrySet());
-        int pairLimit = challenge ? concepts.size() : Math.min(2, concepts.size());
-        for (int index = 0; index < pairLimit; index++) {
-            Map.Entry<String, String> pair = concepts.get(index);
-            deck.add(new Card(pair.getKey(), pair.getKey(), true));
-            deck.add(new Card(pair.getKey(), pair.getValue(), false));
+        String startError = null;
+        try {
+            games = frame.matchingGames();
+            gameId = games.startGame(service.user().nickname(), mission.chapterNumber(), challenge).gameId();
+            Question question = games.getCurrentQuestion(gameId);
+            questionId = question.questionId();
+            for (Choice choice : question.choices()) {
+                deck.add(new Card(choice.id(), choice.text(), choice.id().startsWith("code-")));
+            }
+        } catch (IOException | RuntimeException exception) {
+            gameId = null;
+            startError = "카드 데이터를 불러오지 못했어요: " + exception.getMessage();
         }
-        Collections.shuffle(deck);
+        progress.setText("찾은 짝 0 / " + (deck.size() / 2));
+        if (startError != null) {
+            feedback.setText(startError);
+            feedback.setForeground(skin.danger());
+        }
+        hintLabel = Theme.label("🐉 기룡이의 힌트  " + (gameId == null ? mission.hint() : games.getHint(gameId)),
+                14, skin.accentText());
 
         addGameHeader("Java 코드와 개념 카드를 기억해 짝을 맞추세요.");
         JPanel title = panelCard();
@@ -120,7 +140,7 @@ final class MatchingGamePanel extends GamePanelBase {
         JPanel hint = panelCard();
         hint.setAlignmentX(Component.LEFT_ALIGNMENT);
         hint.setMaximumSize(new Dimension(Integer.MAX_VALUE, 72));
-        hint.add(Theme.label("🐉 기룡이의 힌트  " + mission.hint(), 14, skin.accentText()));
+        hint.add(hintLabel);
         add(hint);
     }
 
@@ -153,19 +173,30 @@ final class MatchingGamePanel extends GamePanelBase {
     }
 
     private void resolvePair(Card second, JButton secondButton) {
-        if (firstCard.key.equals(second.key) && firstCard.isCode != second.isCode) {
+        boolean correct;
+        try {
+            correct = games.submitAnswer(gameId, questionId, firstCard.id + "," + second.id);
+        } catch (RuntimeException exception) {
+            // 오래된 화면의 제출 등 백엔드가 거부한 선택은 오답처럼 다시 덮는다.
+            correct = false;
+        }
+        if (correct) {
             firstButton.setBackground(skin.cardMatched());
             secondButton.setBackground(skin.cardMatched());
             firstButton.setEnabled(false);
             secondButton.setEnabled(false);
             matched++;
             progress.setText("찾은 짝 " + matched + " / " + (deck.size() / 2));
-            feedback.setText("짝을 찾았어요! 다음 카드를 뒤집어 보세요.");
+            feedback.setText("짝을 찾았어요! " + games.getExplanation(gameId));
             feedback.setForeground(skin.success());
             locked = false;
             clearFirst();
-            if (matched == deck.size() / 2) {
-                completeWithChallenge(matched * 500, challenge ? 2 : 1, challenge);
+            Question next = games.nextQuestion(gameId);
+            hintLabel.setText("🐉 기룡이의 힌트  " + games.getHint(gameId));
+            if (next != null) {
+                questionId = next.questionId();
+            } else {
+                finishGame();
             }
         } else {
             feedback.setText("아직 짝이 아니에요. 카드를 기억해 두세요!");
@@ -228,8 +259,33 @@ final class MatchingGamePanel extends GamePanelBase {
         firstButton = null;
     }
 
+    /** 결과 저장 실패 시 같은 gameId로 재시도한다 (interface-v1 오류 규칙). */
+    private void finishGame() {
+        while (true) {
+            try {
+                GameResult result = games.endGame(gameId);
+                ended = true;
+                completeWithChallenge(result.finalScore(), result.stars(), challenge);
+                return;
+            } catch (IOException exception) {
+                int retry = JOptionPane.showConfirmDialog(frame,
+                        "결과를 저장하지 못했어요: " + exception.getMessage() + "\n다시 시도할까요?",
+                        "저장 실패", JOptionPane.YES_NO_OPTION, JOptionPane.ERROR_MESSAGE);
+                if (retry != JOptionPane.YES_OPTION) return;
+            }
+        }
+    }
+
     @Override
     void stopGame() {
+        if (gameId != null && !ended) {
+            ended = true;
+            try {
+                games.abortGame(gameId);
+            } catch (IOException | IllegalStateException exception) {
+                System.err.println("카드 게임 중단 기록을 저장하지 못했습니다: " + exception.getMessage());
+            }
+        }
         if (mismatchTimer != null) {
             mismatchTimer.stop();
         }
@@ -288,5 +344,6 @@ final class MatchingGamePanel extends GamePanelBase {
         }
     }
 
-    private record Card(String key, String text, boolean isCode) { }
+    /** id는 백엔드 카드 ID. 짝 정보는 백엔드만 안다. */
+    private record Card(String id, String text, boolean isCode) { }
 }

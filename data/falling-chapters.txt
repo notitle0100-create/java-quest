@@ -1,0 +1,8 @@
+# 챕터별 낙하 게임 규칙. 챕터는 4개(퀴즈 소재집 객체지향프로그래밍_퀴즈소재_통합.md의 챕터 1~4와 같다).
+# correctTopics: 받아야 하는 단어 그룹(쉼표로 여러 개). wrongTopics: 피해야 하는 단어 그룹. * 는 정답 그룹을 뺀 나머지 전부.
+# 오답 = 다른 챕터의 용어 + 모든 챕터의 '틀린 표현'(*_MISTAKE) 그룹.
+chapterId	title	correctTopics	wrongTopics
+1	배열과 반복 용어	CH1_TERM	*
+2	클래스·객체·검색 용어	CH2_TERM	*
+3	여러 클래스·연관관계 용어	CH3_TERM	*
+4	상속·다형성·인터페이스 용어	CH4_TERM	*
