@@ -1,0 +1,18 @@
+# mascot-sprites-v1 | UTF-8 | tab-separated
+# character stage expression file x y width height anchorX anchorY top bottom
+giryong	1	neutral	giryong-stage1-expressions.png	0	0	324	1211	162.0	900	290	900
+giryong	1	happy	giryong-stage1-expressions.png	324	0	325	1211	162.5	900	289	900
+giryong	1	cry	giryong-stage1-expressions.png	649	0	325	1211	162.5	900	289	900
+giryong	1	hint	giryong-stage1-expressions.png	974	0	325	1211	162.5	900	289	900
+giryong	2	neutral	giryong-stage2-expressions.png	0	0	443	887	221.5	786	92	786
+giryong	2	happy	giryong-stage2-expressions.png	443	0	444	887	222	786	92	786
+giryong	2	cry	giryong-stage2-expressions.png	887	0	443	887	221.5	786	92	786
+giryong	2	hint	giryong-stage2-expressions.png	1330	0	444	887	222	786	93	786
+giryong	3	neutral	giryong-stage3-expressions.png	0	0	443	887	221.5	847	40	847
+giryong	3	happy	giryong-stage3-expressions.png	443	0	444	887	222	848	40	848
+giryong	3	cry	giryong-stage3-expressions.png	887	0	443	887	221.5	847	40	847
+giryong	3	hint	giryong-stage3-expressions.png	1330	0	444	887	222	848	40	848
+giryong	4	neutral	giryong-stage4-expressions.png	0	0	443	887	221.5	859	9	859
+giryong	4	happy	giryong-stage4-expressions.png	443	0	444	887	222	859	9	859
+giryong	4	cry	giryong-stage4-expressions.png	887	0	443	887	221.5	859	9	859
+giryong	4	hint	giryong-stage4-expressions.png	1330	0	444	887	222	859	9	859

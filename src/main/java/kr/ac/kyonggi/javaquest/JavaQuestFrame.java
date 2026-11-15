@@ -15,6 +15,7 @@ import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
+import javax.swing.JComponent;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
@@ -277,8 +278,7 @@ public final class JavaQuestFrame extends JFrame {
             };
             selectedNav = Nav.MAP;
             refreshNav();
-            boolean fullScreenGame = mission.type() == GameType.STACK;
-            setChromeVisible(!fullScreenGame);
+            setChromeVisible(true);
             displayPanel(activeGame, true);
         } catch (Exception e) {
             System.err.println("게임 로드 에러: " + e.getMessage());
@@ -288,15 +288,38 @@ public final class JavaQuestFrame extends JFrame {
         }
     }
 
+    /** 오답 효과: 레이아웃을 건드리지 않고(화면이 흔들리지 않게) 글라스 패널에 붉은 테두리만 덧그린다. */
     void flashDamage() {
         if (damageFlashTimer != null) damageFlashTimer.stop();
-        shell.setBorder(BorderFactory.createLineBorder(new Color(237, 75, 75), 7));
-        damageFlashTimer = new Timer(420, event -> {
-            shell.setBorder(null);
-            damageFlashTimer.stop();
-        });
+        if (!(getGlassPane() instanceof DamageGlass)) {
+            setGlassPane(new DamageGlass());
+        }
+        Component glass = getGlassPane();
+        glass.setVisible(true);
+        damageFlashTimer = new Timer(420, event -> glass.setVisible(false));
         damageFlashTimer.setRepeats(false);
         damageFlashTimer.start();
+    }
+
+    /** 붉은 테두리만 그리는 투명 패널. 마우스 입력은 아래 화면으로 그대로 통과시킨다. */
+    private static final class DamageGlass extends JComponent {
+        DamageGlass() {
+            setOpaque(false);
+        }
+
+        @Override
+        public boolean contains(int x, int y) {
+            return false;
+        }
+
+        @Override
+        protected void paintComponent(java.awt.Graphics graphics) {
+            java.awt.Graphics2D g = (java.awt.Graphics2D) graphics.create();
+            g.setColor(new Color(237, 75, 75));
+            g.setStroke(new java.awt.BasicStroke(7));
+            g.drawRect(3, 3, getWidth() - 7, getHeight() - 7);
+            g.dispose();
+        }
     }
 
     private JPanel contentPage(String title, String subtitle) {

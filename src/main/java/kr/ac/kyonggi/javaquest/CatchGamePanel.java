@@ -27,14 +27,18 @@ import javax.swing.Timer;
 /** Stage 3: guide Giryong to catch Java code lines in order. */
 final class CatchGamePanel extends GamePanelBase {
     private static final int STARTING_HEARTS = 3;
+    /** 챕터별 기룡이 스프라이트 배율 (표정이 바뀌어도 크기 고정). */
+    private static final double MASCOT_SCALE = 0.17;
+    /** 카드가 나오는 시간 간격 배율(기존 대비). */
+    private static final double SPAWN_INTERVAL_SCALE = 1.7;
+    /** 카드 낙하 속도 배율(기존 대비). */
+    private static final double FALL_SPEED_SCALE = 0.8;
     private final boolean challenge;
     private final int arenaWidth;
     private final int arenaHeight;
     private final List<String> answers;
+    private final GiryongPanel mascot = new GiryongPanel(mission, MASCOT_SCALE);
     private final CatchArena arena;
-    private final JLabel targetLabel = Theme.label("", 18, skin.accentText());
-    private final JLabel heartsLabel = Theme.label("", 17, skin.danger());
-    private final JLabel progressLabel = Theme.label("", 14, skin.muted());
     private final JLabel feedbackLabel = Theme.label("← → 방향키로 움직여 정답 코드를 순서대로 담으세요.", 14, skin.muted());
     private final Timer gameTimer;
     private int targetIndex;
@@ -47,36 +51,14 @@ final class CatchGamePanel extends GamePanelBase {
         super(frame, service, mission);
         this.challenge = challenge;
         arenaWidth = Math.max(900, Math.min(1600, frame.getWidth() - 96));
-        arenaHeight = Math.max(360, frame.getHeight() - 320);
+        arenaHeight = Math.max(340, frame.getHeight() - 390);
         answers = codeLines(mission.chapterNumber(), challenge);
         arena = new CatchArena();
         addGameHeader("기룡이를 좌우로 움직여 정답 Java 코드 줄을 순서대로 담으세요. 오답은 피해야 해요.");
 
-        JPanel hud = panelCard();
-        hud.setLayout(new BorderLayout(18, 0));
-        JPanel objective = new JPanel();
-        objective.setOpaque(false);
-        objective.setLayout(new BoxLayout(objective, BoxLayout.Y_AXIS));
-        objective.add(Theme.label("지금 받아야 할 코드 줄  ·  " + (challenge ? "도전" : "쉬움"), 13, skin.muted()));
-        objective.add(Box.createVerticalStrut(4));
-        targetLabel.setFont(new Font(Font.MONOSPACED, Font.BOLD, 17));
-        objective.add(targetLabel);
-        hud.add(objective, BorderLayout.CENTER);
-        JPanel state = new JPanel();
-        state.setOpaque(false);
-        state.setLayout(new BoxLayout(state, BoxLayout.Y_AXIS));
-        heartsLabel.setAlignmentX(RIGHT_ALIGNMENT);
-        progressLabel.setAlignmentX(RIGHT_ALIGNMENT);
-        state.add(heartsLabel);
-        state.add(Box.createVerticalStrut(4));
-        state.add(progressLabel);
-        hud.add(state, BorderLayout.EAST);
-        add(hud);
-        add(Box.createVerticalStrut(10));
-
         JPanel difficulty = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
         difficulty.setOpaque(false);
-        difficulty.setAlignmentX(LEFT_ALIGNMENT);
+        difficulty.setAlignmentX(CENTER_ALIGNMENT);
         JButton easyButton = difficultyButton("쉬움 · 5줄 · 느린 낙하", !challenge);
         JButton challengeButton = difficultyButton("도전 · 8줄 · 빠른 낙하", challenge);
         easyButton.addActionListener(event -> { if (challenge) frame.showGame(mission, false); });
@@ -89,7 +71,7 @@ final class CatchGamePanel extends GamePanelBase {
         arena.setAlignmentX(CENTER_ALIGNMENT);
         add(arena);
         add(Box.createVerticalStrut(8));
-        feedbackLabel.setAlignmentX(LEFT_ALIGNMENT);
+        feedbackLabel.setAlignmentX(CENTER_ALIGNMENT);
         add(feedbackLabel);
         setBorder(Theme.padding(12, 30, 12, 30));
 
@@ -157,6 +139,7 @@ final class CatchGamePanel extends GamePanelBase {
     private void caught(FallingCard card) {
         if (card.targetIndex == targetIndex) {
             score += 300;
+            mascot.showHappy();
             targetIndex++;
             arena.targetInFlight = false;
             feedbackLabel.setText("정답 코드 줄을 담았어요! 다음 줄을 이어서 찾으세요.");
@@ -185,6 +168,7 @@ final class CatchGamePanel extends GamePanelBase {
             return;
         }
         hearts--;
+        mascot.showCry();
         damageFlash = true;
         arena.damageFlash = true;
         frame.flashDamage();
@@ -209,16 +193,75 @@ final class CatchGamePanel extends GamePanelBase {
         refreshHud();
     }
 
+    /** 코드 줄에서 핵심 키워드를 찾아 한글 설명과 함께 돌려준다. */
+    private static String hintFor(String line) {
+        String t = line.strip();
+        if (t.startsWith("package ")) return "패키지 선언 (package)";
+        if (t.startsWith("import ")) return "클래스 가져오기 (import)";
+        if (t.contains("class ")) return "클래스 선언 (class)";
+        if (t.startsWith("} else")) return "조건이 거짓일 때 (else)";
+        if (t.startsWith("if ")) return "조건문 (if)";
+        if (t.startsWith("for (") && t.contains(" : ")) return "배열 순회 (향상된 for)";
+        if (t.startsWith("for ")) return "반복문 (for)";
+        if (t.startsWith("System.out.println")) return "화면에 출력 (println)";
+        if (t.startsWith("return")) return "값 돌려주기 (return)";
+        if (t.contains(".add(")) return "리스트에 추가 (add)";
+        if (t.startsWith("ArrayList<")) return "리스트 생성 (ArrayList)";
+        if (t.contains("int[]")) return "배열 선언 (int[])";
+        if (t.contains("+=") || t.contains("-=")) return "복합 대입 연산자 (+=, -=)";
+        if (t.startsWith("void ")) return "반환값 없는 메서드 (void)";
+        if (t.startsWith("int ") && t.contains("(")) return "메서드 선언 (반환형 int)";
+        if (t.startsWith("private ")) return "접근 제어자 (private)";
+        if (t.startsWith("String ")) return "문자열 변수 (String)";
+        if (t.startsWith("int ")) return "정수 변수 (int)";
+        if (t.equals("}")) return "블록 닫기 ( } )";
+        return "코드 줄의 시작 키워드를 떠올려 보세요";
+    }
+
     private void refreshHud() {
-        String answer = targetIndex < answers.size() ? answers.get(targetIndex) : "모든 정답 수집 완료";
-        targetLabel.setText("<html><code>" + escape(answer) + "</code></html>");
-        heartsLabel.setText("❤".repeat(Math.max(0, hearts)) + "♡".repeat(Math.max(0, STARTING_HEARTS - hearts)));
-        progressLabel.setText("코드 " + targetIndex + " / " + answers.size() + " · " + score + "점");
         arena.repaint();
+    }
+
+    /** 목숨 표시: 남은 목숨은 하트, 잃은 목숨은 옅은 회색 X. 글꼴에 의존하지 않도록 도형으로 직접 그린다. */
+    private void paintLives(Graphics2D g, int panelWidth) {
+        final int icon = 24;
+        final int gap = 8;
+        int total = STARTING_HEARTS * icon + (STARTING_HEARTS - 1) * gap;
+        int x0 = panelWidth - total - 20;
+        int y = 16;
+        g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+        for (int i = 0; i < STARTING_HEARTS; i++) {
+            int x = x0 + i * (icon + gap);
+            if (i < hearts) {
+                drawHeart(g, x, y, icon, skin.danger());
+            } else {
+                drawCross(g, x, y, icon, new Color(205, 209, 217));
+            }
+        }
+    }
+
+    private static void drawHeart(Graphics2D g, int x, int y, int size, Color color) {
+        double s = size;
+        java.awt.geom.Path2D.Double heart = new java.awt.geom.Path2D.Double();
+        heart.moveTo(x + s * 0.5, y + s * 0.92);
+        heart.curveTo(x - s * 0.15, y + s * 0.50, x + s * 0.10, y - s * 0.05, x + s * 0.5, y + s * 0.28);
+        heart.curveTo(x + s * 0.90, y - s * 0.05, x + s * 1.15, y + s * 0.50, x + s * 0.5, y + s * 0.92);
+        heart.closePath();
+        g.setColor(color);
+        g.fill(heart);
+    }
+
+    private static void drawCross(Graphics2D g, int x, int y, int size, Color color) {
+        int pad = size / 5;
+        g.setColor(color);
+        g.setStroke(new BasicStroke(3f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.drawLine(x + pad, y + pad, x + size - pad, y + size - pad);
+        g.drawLine(x + size - pad, y + pad, x + pad, y + size - pad);
     }
 
     @Override
     void stopGame() {
+        mascot.stop();
         if (gameTimer != null) {
             gameTimer.stop();
         }
@@ -243,23 +286,36 @@ final class CatchGamePanel extends GamePanelBase {
             setMaximumSize(new java.awt.Dimension(arenaWidth, arenaHeight));
             setBackground(skin.arenaSky());
             setBorder(BorderFactory.createLineBorder(skin.arenaBorder(), 2));
+            setLayout(null);
+            add(mascot);
+            placeMascot();
+        }
+
+        /** 기룡이를 갈색 판 위에 세운다 (발 기준점이 패널 아래쪽에서 3px 위). */
+        private void placeMascot() {
+            int width = mascot.getPreferredSize().width;
+            int height = mascot.getPreferredSize().height;
+            int plankTop = arenaHeight - 101 + 57;
+            mascot.setBounds(playerX + PLAYER_WIDTH / 2 - width / 2, plankTop + 3 - height, width, height);
         }
 
         void movePlayer(int direction) {
             if (over) return;
             playerX = Math.max(12, Math.min(arenaWidth - PLAYER_WIDTH - 12, playerX + direction * 30));
+            placeMascot();
             repaint();
         }
 
         void advance() {
             spawnTicks++;
-            if (spawnTicks >= (challenge ? 25 : 34)) {
-                spawnCard();
-                spawnTicks = 0;
+            if (spawnTicks >= Math.round((challenge ? 25 : 34) * SPAWN_INTERVAL_SCALE)) {
+                if (spawnCard()) {
+                    spawnTicks = 0;
+                }
             }
             for (int index = cards.size() - 1; index >= 0; index--) {
                 FallingCard card = cards.get(index);
-                card.y += challenge ? (card.targetIndex == targetIndex ? 4.5 : 4.2) : (card.targetIndex == targetIndex ? 3.4 : 3.1);
+                card.y += FALL_SPEED_SCALE * (challenge ? (card.targetIndex == targetIndex ? 4.5 : 4.2) : (card.targetIndex == targetIndex ? 3.4 : 3.1));
                 if (card.y >= arenaHeight - 80 && overlapsPlayer(card)) {
                     cards.remove(index);
                     caught(card);
@@ -272,21 +328,47 @@ final class CatchGamePanel extends GamePanelBase {
             repaint();
         }
 
-        private void spawnCard() {
-            if (targetIndex >= answers.size()) return;
+        /**
+         * 새 카드를 만든다. 위쪽에서 같이 내려오는 카드들과 합쳤을 때 기룡이가 피할 빈 공간이 남는
+         * 위치만 사용하고, 그런 위치가 없으면 이번에는 만들지 않는다(false) — 다음 틱에 다시 시도한다.
+         */
+        private boolean spawnCard() {
+            if (targetIndex >= answers.size()) return false;
             boolean isTarget = !targetInFlight && random.nextInt(100) < (challenge ? 54 : 48);
-            int lineIndex = -1;
-            String text;
-            if (isTarget) {
-                lineIndex = targetIndex;
-                text = answers.get(targetIndex);
-                targetInFlight = true;
-            } else {
-                text = wrongCardText();
-            }
+            String text = isTarget ? answers.get(targetIndex) : wrongCardText();
             int width = Math.max(150, Math.min(460, 36 + text.length() * 8));
-            int x = 12 + random.nextInt(Math.max(1, arenaWidth - width - 24));
-            cards.add(new FallingCard(text, lineIndex, x, -CARD_HEIGHT, width));
+            int x = -1;
+            for (int attempt = 0; attempt < 16; attempt++) {
+                int candidate = 12 + random.nextInt(Math.max(1, arenaWidth - width - 24));
+                if (leavesDodgeRoom(candidate, width)) {
+                    x = candidate;
+                    break;
+                }
+            }
+            if (x < 0) return false;
+            if (isTarget) targetInFlight = true;
+            cards.add(new FallingCard(text, isTarget ? targetIndex : -1, x, -CARD_HEIGHT, width));
+            return true;
+        }
+
+        /** 새 카드(x, width)를 놓아도 같은 높이대 카드들 사이에 기룡이가 지나갈 틈이 남는지 확인한다. */
+        private boolean leavesDodgeRoom(int x, int width) {
+            final int required = PLAYER_WIDTH + 60;
+            final double nearTop = 240;
+            List<int[]> blocked = new ArrayList<>();
+            blocked.add(new int[]{x, x + width});
+            for (FallingCard card : cards) {
+                if (card.y < nearTop) blocked.add(new int[]{card.x, card.x + card.width});
+            }
+            blocked.sort((first, second) -> Integer.compare(first[0], second[0]));
+            int cursor = 12;
+            int widestGap = 0;
+            for (int[] range : blocked) {
+                widestGap = Math.max(widestGap, range[0] - cursor);
+                cursor = Math.max(cursor, range[1]);
+            }
+            widestGap = Math.max(widestGap, arenaWidth - 12 - cursor);
+            return widestGap >= required;
         }
 
         private String wrongCardText() {
@@ -311,9 +393,10 @@ final class CatchGamePanel extends GamePanelBase {
             Graphics2D g = (Graphics2D) graphics.create();
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             paintBackdrop(g);
-            paintCodeStack(g);
             for (FallingCard card : cards) paintCard(g, card);
+            paintHint(g);
             paintPlayer(g);
+            paintLives(g, getWidth());
             if (damageFlash) {
                 g.setColor(new Color(230, 55, 55, 90));
                 g.setStroke(new BasicStroke(9));
@@ -332,36 +415,12 @@ final class CatchGamePanel extends GamePanelBase {
             g.fillRect(0, arenaHeight - 29, getWidth(), 29);
         }
 
-        private void paintCodeStack(Graphics2D g) {
-            int width = 440;
-            int height = 168;
-            g.setColor(skin.panelFill());
-            g.fillRoundRect(16, 15, width, height, 18, 18);
-            g.setColor(skin.panelBorder());
-            g.setStroke(new BasicStroke(2));
-            g.drawRoundRect(16, 15, width, height, 18, 18);
-            g.setColor(skin.accentText());
-            g.setFont(new Font("Malgun Gothic", Font.BOLD, 13));
-            g.drawString("모은 코드", 31, 39);
-            g.setColor(skin.ink());
-            g.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
-            for (int index = 0; index < targetIndex; index++) {
-                g.drawString((index + 1) + ". " + shorten(answers.get(index), 49), 31, 62 + index * 17);
-            }
-            if (targetIndex == 0) {
-                g.setColor(skin.muted());
-                g.drawString("정답 줄을 담으면 여기에 순서대로 쌓여요.", 31, 65);
-            }
-        }
-
         private void paintCard(Graphics2D g, FallingCard card) {
             int y = (int) card.y;
-            boolean correct = card.targetIndex == targetIndex;
-            Color border = correct ? skin.wordBorder() : skin.wordBorderWrong();
             g.setColor(skin.wordFill());
             g.fillRoundRect(card.x, y, card.width, CARD_HEIGHT, 13, 13);
-            g.setColor(border);
-            g.setStroke(new BasicStroke(correct ? 3 : 2));
+            g.setColor(skin.wordBorder());
+            g.setStroke(new BasicStroke(2));
             g.drawRoundRect(card.x, y, card.width, CARD_HEIGHT, 13, 13);
             g.setColor(skin.wordInk());
             g.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
@@ -369,9 +428,25 @@ final class CatchGamePanel extends GamePanelBase {
             g.drawString(text, card.x + 12, y + 24);
         }
 
+        /** 지금 받아야 할 줄의 키워드 힌트(정답 줄 자체는 보여주지 않는다). */
+        private void paintHint(Graphics2D g) {
+            if (targetIndex >= answers.size()) {
+                return;
+            }
+            String text = "힌트  ·  " + hintFor(answers.get(targetIndex));
+            g.setFont(new Font("Malgun Gothic", Font.BOLD, 14));
+            int width = g.getFontMetrics().stringWidth(text) + 32;
+            g.setColor(skin.panelFill());
+            g.fillRoundRect(16, 15, width, 36, 18, 18);
+            g.setColor(skin.panelBorder());
+            g.setStroke(new BasicStroke(2));
+            g.drawRoundRect(16, 15, width, 36, 18, 18);
+            g.setColor(skin.accentText());
+            g.drawString(text, 32, 38);
+        }
+
         private void paintPlayer(Graphics2D g) {
             int y = arenaHeight - 101;
-            Theme.drawGiryong(g, playerX + 3, y - 8, PLAYER_WIDTH - 6, 76);
             g.setColor(new Color(155, 98, 42));
             g.fillRoundRect(playerX - 2, y + 57, PLAYER_WIDTH + 4, 22, 8, 8);
             g.setColor(new Color(255, 220, 116));
