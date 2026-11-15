@@ -37,22 +37,28 @@ public final class Theme {
     private Theme() {
     }
 
+    /** Malgun Gothic에 없는 글리프(이모지, ⌂ 등)가 있으면 모두 그릴 수 있는 Dialog 글꼴로 대체한다. */
+    public static Font font(String text, int style, int size) {
+        Font font = new Font("Malgun Gothic", style, size);
+        return text == null || font.canDisplayUpTo(text) < 0 ? font : new Font("Dialog", style, size);
+    }
+
     public static JLabel label(String text, int size, Color color) {
         JLabel label = new JLabel(text);
         label.setForeground(color);
-        label.setFont(new Font("Malgun Gothic", Font.PLAIN, size));
+        label.setFont(font(text, Font.PLAIN, size));
         return label;
     }
 
     public static JLabel title(String text) {
         JLabel label = label(text, 28, INK);
-        label.setFont(new Font("Malgun Gothic", Font.BOLD, 28));
+        label.setFont(font(text, Font.BOLD, 28));
         return label;
     }
 
     public static JLabel heading(String text) {
         JLabel label = label(text, 18, INK);
-        label.setFont(new Font("Malgun Gothic", Font.BOLD, 18));
+        label.setFont(font(text, Font.BOLD, 18));
         return label;
     }
 
@@ -69,7 +75,7 @@ public final class Theme {
         JButton button = new JButton(text);
         // Keep the custom project colors consistent across Windows look-and-feels.
         button.setUI(new BasicButtonUI());
-        button.setFont(new Font("Malgun Gothic", Font.BOLD, 14));
+        button.setFont(font(text, Font.BOLD, 14));
         button.setForeground(Color.WHITE);
         button.setBackground(PURPLE);
         button.setOpaque(true);

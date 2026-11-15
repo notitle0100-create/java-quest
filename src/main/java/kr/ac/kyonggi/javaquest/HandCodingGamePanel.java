@@ -115,7 +115,7 @@ final class HandCodingGamePanel extends GamePanelBase {
         gameNextButton = filledButton("다음 ▶", false);
         gameNextButton.setEnabled(false);
         gameMessageLabel = new JLabel("");
-        gameMessageLabel.setFont(new Font("Malgun Gothic", Font.BOLD, 13));
+        gameMessageLabel.setFont(new Font("Dialog", Font.BOLD, 13));
         gameMessageLabel.setForeground(skin.ink());
         buttons.add(gameCompileButton);
         buttons.add(gameSubmitButton);
@@ -144,7 +144,7 @@ final class HandCodingGamePanel extends GamePanelBase {
         row.setAlignmentX(Component.LEFT_ALIGNMENT);
         row.setMaximumSize(new Dimension(Integer.MAX_VALUE, 28));
         JLabel title = new JLabel("게이지");
-        title.setFont(new Font("Malgun Gothic", Font.BOLD, 12));
+        title.setFont(new Font("Dialog", Font.BOLD, 12));
         title.setForeground(skin.accent());
         gameGaugeBar = new JProgressBar(0, 100);
         gameGaugeBar.setValue(50);
@@ -153,7 +153,7 @@ final class HandCodingGamePanel extends GamePanelBase {
         gameGaugeBar.setBackground(skin.codeBackground());
         gameGaugeBar.setUI(new BasicProgressBarUI());
         gameGaugeLabel = new JLabel("50 / 100");
-        gameGaugeLabel.setFont(new Font("Malgun Gothic", Font.BOLD, 13));
+        gameGaugeLabel.setFont(new Font("Dialog", Font.BOLD, 13));
         gameGaugeLabel.setForeground(skin.ink());
         row.add(title, BorderLayout.WEST);
         row.add(gameGaugeBar, BorderLayout.CENTER);
@@ -166,7 +166,7 @@ final class HandCodingGamePanel extends GamePanelBase {
         JPanel row = new JPanel(new BorderLayout(10, 0));
         row.setOpaque(false);
         JLabel label = new JLabel("⌨ 입력값");
-        label.setFont(new Font("Malgun Gothic", Font.BOLD, 13));
+        label.setFont(new Font("Dialog", Font.BOLD, 13));
         label.setForeground(skin.accent());
         row.add(label, BorderLayout.WEST);
         row.add(gameInputField, BorderLayout.CENTER);
@@ -178,7 +178,7 @@ final class HandCodingGamePanel extends GamePanelBase {
         JPanel card = panelCard();
         card.setLayout(new BorderLayout(0, 10));
         JLabel label = new JLabel(title);
-        label.setFont(new Font("Malgun Gothic", Font.BOLD, 14));
+        label.setFont(new Font("Dialog", Font.BOLD, 14));
         label.setForeground(skin.ink());
         card.add(label, BorderLayout.NORTH);
         card.add(body, BorderLayout.CENTER);
@@ -193,7 +193,7 @@ final class HandCodingGamePanel extends GamePanelBase {
         area.setForeground(mono ? skin.codeInk() : skin.ink());
         area.setFont(mono
                 ? new Font(Font.MONOSPACED, Font.PLAIN, 13)
-                : new Font("Malgun Gothic", Font.PLAIN, 13));
+                : new Font("Dialog", Font.PLAIN, 13));
         area.setLineWrap(true);
         area.setWrapStyleWord(!mono);
         return area;

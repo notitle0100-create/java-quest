@@ -433,7 +433,7 @@ final class CatchGamePanel extends GamePanelBase {
             if (targetIndex >= answers.size()) {
                 return;
             }
-            String text = "힌트  ·  " + hintFor(answers.get(targetIndex));
+            String text = "힌트: " + hintFor(answers.get(targetIndex));
             g.setFont(new Font("Malgun Gothic", Font.BOLD, 14));
             int width = g.getFontMetrics().stringWidth(text) + 32;
             g.setColor(skin.panelFill());

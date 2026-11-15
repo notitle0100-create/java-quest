@@ -158,7 +158,7 @@ public final class JavaQuestFrame extends JFrame {
     private JButton navButton(String text, Nav nav, Runnable action) {
         JButton button = new JButton(text);
         button.setName("nav-" + nav.name().toLowerCase());
-        button.setFont(new Font("Malgun Gothic", Font.BOLD, 12));
+        button.setFont(Theme.font(text, Font.BOLD, 12));
         button.setForeground(nav == selectedNav ? Theme.PURPLE : new Color(140, 150, 170));
         button.setBackground(Color.WHITE);
         button.setOpaque(true);
