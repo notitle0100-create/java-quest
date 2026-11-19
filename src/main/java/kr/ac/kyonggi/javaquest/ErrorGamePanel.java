@@ -84,9 +84,15 @@ final class ErrorGamePanel extends GamePanelBase {
         input.add(new JScrollPane(answer), BorderLayout.CENTER);
         input.add(submit, BorderLayout.EAST);
         answers.add(input, "text");
+        answers.setOpaque(false);
         controls.add(answers, BorderLayout.NORTH);
         configureText(feedback);
-        controls.add(new JScrollPane(feedback), BorderLayout.CENTER);
+        // 해설 칸과 O/X 줄의 바탕이 기본 연회색이라 밝은 글씨가 안 보였다. 투명하게 해 스킨 배경이 비치게 한다(크기는 그대로).
+        JScrollPane feedbackScroll = new JScrollPane(feedback);
+        feedbackScroll.setOpaque(false);
+        feedbackScroll.getViewport().setOpaque(false);
+        feedbackScroll.setBorder(javax.swing.BorderFactory.createLineBorder(skin.line()));
+        controls.add(feedbackScroll, BorderLayout.CENTER);
         controls.add(next, BorderLayout.SOUTH);
         card.add(controls, BorderLayout.SOUTH);
         // 문제 카드 오른쪽은 월드의 대표 풍경이 보이도록 비워 둔다.

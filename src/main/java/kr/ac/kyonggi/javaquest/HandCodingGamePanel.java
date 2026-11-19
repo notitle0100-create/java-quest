@@ -79,6 +79,8 @@ final class HandCodingGamePanel extends GamePanelBase {
     private void setupGameUI() {
         // 공용 게임 헤더(← 월드맵 · STAGE · 제목 · 설명). 배경은 skin.paintBackground가 그린다.
         addGameHeader("Java 코드를 직접 작성하여 문제를 풀어요.");
+        // game2처럼 내용은 왼쪽에 붙이고 오른쪽 250px은 행성 풍경이 보이도록 비워 둔다.
+        setBorder(Theme.padding(24, 34, 30, 34 + 250));
 
         add(gaugeRow());
         add(Box.createVerticalStrut(14));
