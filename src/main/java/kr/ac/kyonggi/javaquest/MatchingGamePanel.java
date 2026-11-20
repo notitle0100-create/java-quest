@@ -70,6 +70,8 @@ final class MatchingGamePanel extends GamePanelBase {
                 14, skin.accentText());
 
         addGameHeader("Java 코드와 개념 카드를 기억해 짝을 맞추세요.");
+        // game2처럼 내용은 왼쪽에 붙이고 오른쪽 250px은 행성 풍경이 보이도록 비워 둔다.
+        setBorder(Theme.padding(24, 34, 30, 34 + 250));
         JPanel title = panelCard();
         title.setLayout(new BorderLayout(12, 0));
         title.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -127,7 +129,7 @@ final class MatchingGamePanel extends GamePanelBase {
             buttons.add(button);
             grid.add(button);
         }
-        JPanel center = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.CENTER, 0, 0));
+        JPanel center = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 0, 0));
         center.setOpaque(false);
         center.setAlignmentX(Component.LEFT_ALIGNMENT);
         center.setMaximumSize(new Dimension(Integer.MAX_VALUE, challenge ? 410 : 360));

@@ -38,7 +38,7 @@ abstract class GamePanelBase extends JPanel {
     protected void paintComponent(Graphics graphics) {
         super.paintComponent(graphics);
         Graphics2D g = (Graphics2D) graphics.create();
-        skin.paintBackground(g, getWidth(), getHeight());
+        skin.paintBackground(g, this, getWidth(), getHeight());
         g.dispose();
     }
 
@@ -61,6 +61,8 @@ abstract class GamePanelBase extends JPanel {
         words.add(Box.createVerticalStrut(4));
         words.add(Theme.label(instruction, 14, skin.muted()));
         header.add(words, BorderLayout.CENTER);
+        // 세로 BoxLayout에서 남는 높이를 헤더가 가져가 길어지지 않도록 필요한 높이로 제한한다.
+        header.setMaximumSize(new Dimension(Integer.MAX_VALUE, header.getPreferredSize().height));
         add(header);
         add(Box.createVerticalStrut(18));
     }

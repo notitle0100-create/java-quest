@@ -51,7 +51,8 @@ final class CatchGamePanel extends GamePanelBase {
         super(frame, service, mission);
         this.challenge = challenge;
         arenaWidth = Math.max(900, Math.min(1600, frame.getWidth() - 96));
-        arenaHeight = Math.max(340, frame.getHeight() - 390);
+        // 위아래 패널을 숨기고 헤더를 필요한 높이로 줄였으므로, 줄어든 만큼 게임판을 키운다(실측: 헤더 등 고정 영역 약 190px + 창 테두리 약 37px).
+        arenaHeight = Math.max(340, frame.getHeight() - 232);
         answers = codeLines(mission.chapterNumber(), challenge);
         arena = new CatchArena();
         addGameHeader("기룡이를 좌우로 움직여 정답 Java 코드 줄을 순서대로 담으세요. 오답은 피해야 해요.");
@@ -65,6 +66,7 @@ final class CatchGamePanel extends GamePanelBase {
         challengeButton.addActionListener(event -> { if (!challenge) frame.showGame(mission, true); });
         difficulty.add(easyButton);
         difficulty.add(challengeButton);
+        difficulty.setMaximumSize(new java.awt.Dimension(Integer.MAX_VALUE, difficulty.getPreferredSize().height));
         add(difficulty);
         add(Box.createVerticalStrut(6));
 
@@ -273,7 +275,10 @@ final class CatchGamePanel extends GamePanelBase {
 
     private final class CatchArena extends JPanel {
         private static final int PLAYER_WIDTH = 82;
-        private static final int CARD_HEIGHT = 38;
+        private static final int CARD_HEIGHT = 44;
+        /** 낙하 카드 글꼴(굵고 크게)과 좌우 안쪽 여백. 카드 너비는 실제 글자 폭 + 좌우 여백으로 정한다. */
+        private static final Font CARD_FONT = new Font(Font.MONOSPACED, Font.BOLD, 16);
+        private static final int CARD_PADDING_X = 14;
         private final List<FallingCard> cards = new ArrayList<>();
         private final Random random = new Random();
         private int playerX = arenaWidth / 2 - PLAYER_WIDTH / 2;
@@ -336,7 +341,7 @@ final class CatchGamePanel extends GamePanelBase {
             if (targetIndex >= answers.size()) return false;
             boolean isTarget = !targetInFlight && random.nextInt(100) < (challenge ? 54 : 48);
             String text = isTarget ? answers.get(targetIndex) : wrongCardText();
-            int width = Math.max(150, Math.min(460, 36 + text.length() * 8));
+            int width = cardWidthFor(text);
             int x = -1;
             for (int attempt = 0; attempt < 16; attempt++) {
                 int candidate = 12 + random.nextInt(Math.max(1, arenaWidth - width - 24));
@@ -349,6 +354,12 @@ final class CatchGamePanel extends GamePanelBase {
             if (isTarget) targetInFlight = true;
             cards.add(new FallingCard(text, isTarget ? targetIndex : -1, x, -CARD_HEIGHT, width));
             return true;
+        }
+
+        /** 그릴 때와 같은 방식(안티앨리어싱 + 소수점 글자 폭)으로 글자 폭을 재서, 글자가 카드 안에 꽉 차게 너비를 정한다. */
+        private int cardWidthFor(String text) {
+            java.awt.font.FontRenderContext context = new java.awt.font.FontRenderContext(null, true, true);
+            return (int) Math.ceil(CARD_FONT.getStringBounds(text, context).getWidth()) + CARD_PADDING_X * 2;
         }
 
         /** 새 카드(x, width)를 놓아도 같은 높이대 카드들 사이에 기룡이가 지나갈 틈이 남는지 확인한다. */
@@ -405,14 +416,9 @@ final class CatchGamePanel extends GamePanelBase {
             g.dispose();
         }
 
+        /** 게임판 안쪽 배경(우주 바탕과 맨 아래 29px 바닥 띠). 크기와 발판 위치는 예전과 같다. */
         private void paintBackdrop(Graphics2D g) {
-            g.setColor(skin.arenaCloud());
-            g.fillOval(85, 54, 105, 31);
-            g.fillOval(125, 36, 82, 48);
-            g.fillOval(690, 80, 112, 32);
-            g.fillOval(748, 57, 72, 50);
-            g.setColor(skin.arenaGround());
-            g.fillRect(0, arenaHeight - 29, getWidth(), 29);
+            skin.paintArenaBackdrop(g, this, getWidth(), getHeight());
         }
 
         private void paintCard(Graphics2D g, FallingCard card) {
@@ -423,9 +429,11 @@ final class CatchGamePanel extends GamePanelBase {
             g.setStroke(new BasicStroke(2));
             g.drawRoundRect(card.x, y, card.width, CARD_HEIGHT, 13, 13);
             g.setColor(skin.wordInk());
-            g.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
-            String text = shorten(card.text, Math.max(20, (card.width - 24) / 8));
-            g.drawString(text, card.x + 12, y + 24);
+            g.setFont(CARD_FONT);
+            g.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
+            java.awt.FontMetrics metrics = g.getFontMetrics();
+            int baseline = y + (CARD_HEIGHT + metrics.getAscent() - metrics.getDescent()) / 2;
+            g.drawString(card.text, card.x + CARD_PADDING_X, baseline);
         }
 
         /** 지금 받아야 할 줄의 키워드 힌트(정답 줄 자체는 보여주지 않는다). */
@@ -433,16 +441,28 @@ final class CatchGamePanel extends GamePanelBase {
             if (targetIndex >= answers.size()) {
                 return;
             }
-            String text = "힌트: " + hintFor(answers.get(targetIndex));
-            g.setFont(new Font("Malgun Gothic", Font.BOLD, 14));
-            int width = g.getFontMetrics().stringWidth(text) + 32;
+            String text = hintFor(answers.get(targetIndex));
+            // 글자 크기·굵기·박스 크기를 기존 대비 1.2배로 키웠다(14pt→16.8pt, 높이 36→43, 여백 16→19).
+            Font hintFont = new Font("Malgun Gothic", Font.BOLD, 14).deriveFont(16.8f);
+            g.setFont(hintFont);
+            g.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
+            java.awt.FontMetrics metrics = g.getFontMetrics();
+            int boxHeight = 43;
+            int padding = 19;
+            int width = metrics.stringWidth(text) + padding * 2 + 1;
             g.setColor(skin.panelFill());
-            g.fillRoundRect(16, 15, width, 36, 18, 18);
+            g.fillRoundRect(16, 15, width, boxHeight, 22, 22);
             g.setColor(skin.panelBorder());
-            g.setStroke(new BasicStroke(2));
-            g.drawRoundRect(16, 15, width, 36, 18, 18);
+            g.setStroke(new BasicStroke(2.4f));
+            g.drawRoundRect(16, 15, width, boxHeight, 22, 22);
             g.setColor(skin.accentText());
-            g.drawString(text, 32, 38);
+            float baseline = 15 + (boxHeight + metrics.getAscent() - metrics.getDescent()) / 2f;
+            // 굵은 글꼴 위에 윤곽선을 덧그려 굵기를 조절한다. 획 두께 약 2.9px의 0.85배(약 2.5px)가 되도록 윤곽선은 0.25px.
+            java.awt.Shape outline = hintFont.createGlyphVector(g.getFontRenderContext(), text)
+                    .getOutline(16 + padding, baseline);
+            g.fill(outline);
+            g.setStroke(new BasicStroke(0.25f));
+            g.draw(outline);
         }
 
         private void paintPlayer(Graphics2D g) {
@@ -451,10 +471,6 @@ final class CatchGamePanel extends GamePanelBase {
             g.fillRoundRect(playerX - 2, y + 57, PLAYER_WIDTH + 4, 22, 8, 8);
             g.setColor(new Color(255, 220, 116));
             g.fillOval(playerX + 31, y + 61, 18, 13);
-        }
-
-        private String shorten(String text, int maxLength) {
-            return text.length() <= maxLength ? text : text.substring(0, maxLength - 1) + "…";
         }
     }
 

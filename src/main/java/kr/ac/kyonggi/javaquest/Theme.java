@@ -161,6 +161,11 @@ public final class Theme {
         return image != null ? image : GIRYONG;
     }
 
+    /** 챕터 마스코트 원본 이미지(없으면 기본 기룡이, 그것도 없으면 null). 작게 줄여 그릴 때 직접 부드럽게 축소하려고 연다. */
+    static BufferedImage characterImage(int chapter) {
+        return characterFor(chapter);
+    }
+
     /** 챕터에 맞는 마스코트를 그린다. 전용 이미지가 없으면 기룡이를 그린다. */
     public static void drawCharacter(Graphics2D graphics, int chapter, int x, int y, int width, int height) {
         if (width <= 0 || height <= 0) return;

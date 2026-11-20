@@ -1,17 +1,22 @@
 package kr.ac.kyonggi.javaquest;
 
 import java.awt.Color;
+import java.awt.Component;
+import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JPanel;
 
 /**
- * 행성(챕터)별 게임 화면 옷. 색과 배경 그림만 정하고 게임 규칙은 건드리지 않는다.
+ * 행성(챕터)별 게임 화면 옷. 색과 배경 그림만 정하고 게임 규칙과 화면 배치는 건드리지 않는다.
  *
- * <p>이 클래스의 기본값이 지금 main 화면 모습 그대로다(지구). 행성마다 하위 클래스가 하나씩 있고
- * ({@link EarthSkin}, {@link MoonSkin}, {@link SaturnSkin}, {@link SunSkin}), 바꾸고 싶은 색·그림만
- * 덮어쓰면 된다. 덮어쓰지 않은 값은 기본 모습 그대로다. 어떤 챕터가 어떤 옷을 입는지는
+ * <p>행성마다 하위 클래스가 하나씩 있고({@link EarthSkin}, {@link MoonSkin}, {@link SaturnSkin}, {@link SunSkin}),
+ * 바꾸고 싶은 색만 덮어쓰면 된다. 덮어쓰지 않은 값은 기본 모습 그대로다. 어떤 챕터가 어떤 옷을 입는지는
  * {@link #forChapter(int)} 한 곳에서 정하고, 게임 화면은 {@link GamePanelBase#skin}으로 받아 쓴다.
+ *
+ * <p>배경 그림은 네 옷 모두 {@link CosmosArt}가 그린다. 월드맵과 같은 코드로 그리므로 두 화면의 그림체가 같다.
  */
 class PlanetSkin {
     static PlanetSkin forChapter(int chapterNumber) {
@@ -22,6 +27,11 @@ class PlanetSkin {
             case 4 -> SunSkin.INSTANCE;
             default -> EarthSkin.INSTANCE;
         };
+    }
+
+    /** 이 옷이 입혀지는 행성 번호(챕터 번호와 같다). 배경 그림을 고르는 데 쓴다. */
+    int chapter() {
+        return CosmosArt.EARTH;
     }
 
     // ---- 글자 ----
@@ -80,7 +90,58 @@ class PlanetSkin {
         return Theme.ghostButton(text);
     }
 
-    /** 화면 전체 배경. 기본 옷은 바탕색만 쓰므로 아무것도 그리지 않는다. */
-    void paintBackground(Graphics2D g, int width, int height) {
+    /**
+     * 화면 전체 배경: 이 챕터의 행성이 우상단에 걸린 우주. 그림은 크기별로 한 번만 그려 캐시한다.
+     *
+     * @param target 새 그림이 준비되면 다시 그리라고 알려 줄 화면 부품(그림을 그리는 바로 그 부품)
+     */
+    void paintBackground(Graphics2D g, Component target, int width, int height) {
+        CosmosArt.drawChapter(g, target, chapter(), width, height);
+    }
+
+    /** 낙하 게임판 안쪽 배경(우주 바탕과 바닥 띠). 게임판 크기와 발판 위치는 바뀌지 않는다. */
+    void paintArenaBackdrop(Graphics2D g, Component target, int width, int height) {
+        CosmosArt.drawArena(g, target, chapter(), width, height);
+    }
+
+    // ---- 어두운 유리 옷의 공통 부품 (달·토성·태양·지구가 함께 쓴다) ----
+
+    /** 반투명한 어두운 유리판 카드. 월드맵의 이름 상자와 같은 느낌이다. */
+    static JPanel glassCard(Color glass, Color line) {
+        return new GlassCard(glass, line);
+    }
+
+    /** 어두운 바탕에 맞춘 보조 버튼. */
+    static JButton darkGhostButton(String text, Color ink, Color night, Color line) {
+        JButton button = Theme.ghostButton(text);
+        button.setForeground(ink);
+        button.setBackground(night);
+        button.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(line), BorderFactory.createEmptyBorder(9, 15, 9, 15)));
+        return button;
+    }
+
+    private static final class GlassCard extends JPanel {
+        private final Color glass;
+        private final Color line;
+
+        GlassCard(Color glass, Color line) {
+            this.glass = glass;
+            this.line = line;
+            setOpaque(false);
+            setBorder(BorderFactory.createEmptyBorder(18, 20, 18, 20));
+        }
+
+        @Override
+        protected void paintComponent(Graphics graphics) {
+            super.paintComponent(graphics);
+            Graphics2D g = (Graphics2D) graphics.create();
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g.setColor(glass);
+            g.fillRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 18, 18);
+            g.setColor(line);
+            g.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 18, 18);
+            g.dispose();
+        }
     }
 }

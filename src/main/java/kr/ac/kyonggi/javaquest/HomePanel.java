@@ -1,15 +1,18 @@
 package kr.ac.kyonggi.javaquest;
 
 import java.awt.*;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.awt.geom.Path2D;
+import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 
 final class HomePanel extends JPanel {
-    private static final Color NAVY = new Color(20, 35, 75);
-    private static final Color MUTED = new Color(95, 112, 145);
-    private static final Color PURPLE = new Color(105, 83, 220);
-    private static final Color GREEN = new Color(35, 160, 115);
+    private static final Color NAVY = new Color(232, 238, 255);
+    private static final Color MUTED = new Color(178, 190, 220);
+    private static final Color GREEN = new Color(124, 228, 184);
     private static final int TOTAL_STAGES = 16;
 
     private final JavaQuestFrame frame;
@@ -26,9 +29,18 @@ final class HomePanel extends JPanel {
         setOpaque(false);
         setBorder(new EmptyBorder(22, 30, 22, 30));
 
-        add(createGreeting(), BorderLayout.NORTH);
+        JPanel topRow = new JPanel(new BorderLayout());
+        topRow.setOpaque(false);
+        topRow.add(createGreeting(), BorderLayout.WEST);
+        JButton logout = Theme.ghostButton("로그아웃");
+        logout.setFont(Theme.font("로그아웃", Font.BOLD, 12));
+        logout.addActionListener(event -> frame.logout());
+        JPanel logoutRow = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
+        logoutRow.setOpaque(false);
+        logoutRow.add(logout);
+        topRow.add(logoutRow, BorderLayout.EAST);
+        add(topRow, BorderLayout.NORTH);
         add(createMainContent(), BorderLayout.CENTER);
-        add(createStats(), BorderLayout.SOUTH);
     }
 
     // 전체 우주 배경
@@ -68,10 +80,10 @@ final class HomePanel extends JPanel {
 
     // 메인 영역
     private JPanel createMainContent() {
-        JPanel cards = new JPanel(new GridLayout(1, 2, 14, 0));
+        JPanel cards = new JPanel(new GridLayout(1, 2, 14, 0));      // 박스 가로 길이는 예전과 같이 화면의 절반
         cards.setOpaque(false);
         cards.add(createLearningCard());
-        cards.add(createGoalCard());
+        cards.add(createStatusPills());
 
         JPanel panel = new JPanel(new BorderLayout(0, 14));
         panel.setOpaque(false);
@@ -84,8 +96,7 @@ final class HomePanel extends JPanel {
     private JPanel createHeroPanel() {
         HeroPanel hero = new HeroPanel();
 
-        JButton startButton = Theme.button("모험 시작하기  →");
-        startButton.setPreferredSize(new Dimension(190, 46));
+        JButton startButton = new StartButton();
         startButton.addActionListener(e -> {
             startButton.setEnabled(false);
             frame.showTravel();
@@ -93,52 +104,197 @@ final class HomePanel extends JPanel {
 
         JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         buttonPanel.setOpaque(false);
-        buttonPanel.setBorder(new EmptyBorder(0, 24, 22, 0));
+        buttonPanel.setBorder(new EmptyBorder(0, 24 - StartButton.PAD, 22 - StartButton.PAD, 0));   // 빛 번짐 여백만큼 당겨 알약이 제자리에 오게 한다.
         buttonPanel.add(startButton);
 
         hero.add(buttonPanel, BorderLayout.SOUTH);
         return hero;
     }
 
-    // 현재 학습 카드
+    /**
+     * 시작 버튼: 우주 배경과 어울리는 보라~파랑 알약 모양에 은은한 빛 번짐을 두른다.
+     * 마우스를 올리면 빛이 짙어지며 살짝 떠오르고, 누르면 어두워진다.
+     */
+    private static final class StartButton extends JButton {
+        private static final long serialVersionUID = 1L;
+        /** 빛 번짐이 잘리지 않도록 알약 바깥에 두는 여백 */
+        static final int PAD = 12;
+        private static final String LABEL = "모험 시작하기";
+        private float hover;
+        private Timer hoverTimer;
+
+        StartButton() {
+            setOpaque(false);
+            setContentAreaFilled(false);
+            setBorderPainted(false);
+            setFocusPainted(false);
+            setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            setPreferredSize(new Dimension(212 + PAD * 2, 50 + PAD * 2));
+            addMouseListener(new MouseAdapter() {
+                @Override public void mouseEntered(MouseEvent event) { animate(1f); }
+                @Override public void mouseExited(MouseEvent event) { animate(0f); }
+            });
+        }
+
+        private void animate(float target) {
+            if (hoverTimer != null) hoverTimer.stop();
+            hoverTimer = new Timer(16, event -> {
+                hover += (target - hover) * 0.28f;
+                if (Math.abs(target - hover) < 0.02f) {
+                    hover = target;
+                    hoverTimer.stop();
+                }
+                repaint();
+            });
+            hoverTimer.start();
+        }
+
+        @Override
+        protected void paintComponent(Graphics graphics) {
+            Graphics2D g = (Graphics2D) graphics.create();
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+            g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            if (!isEnabled()) g.setComposite(AlphaComposite.SrcOver.derive(0.6f));
+            final double bw = getWidth() - PAD * 2, bh = getHeight() - PAD * 2;
+            final double x = PAD, y = PAD - 2.5 * hover;
+            final boolean pressed = getModel().isPressed();
+
+            // 빛 번짐: 알약 바깥으로 갈수록 옅어지는 얇은 테두리를 겹쳐 그린다.
+            g.setStroke(new BasicStroke(1.6f));
+            for (int i = PAD; i >= 1; i--) {
+                final double fade = 1 - i / (double) PAD;
+                g.setColor(new Color(132, 102, 255, (int) ((34 + 46 * hover) * fade * fade)));
+                g.draw(new RoundRectangle2D.Double(x - i, y - i, bw + 2 * i, bh + 2 * i, bh + 2 * i, bh + 2 * i));
+            }
+
+            final RoundRectangle2D pill = new RoundRectangle2D.Double(x, y, bw, bh, bh, bh);
+            final float lift = 0.10f * hover - (pressed ? 0.14f : 0f);
+            g.setPaint(new GradientPaint((float) x, 0, tone(new Color(122, 90, 246), lift),
+                    (float) (x + bw), 0, tone(new Color(60, 136, 250), lift)));
+            g.fill(pill);
+
+            // 윗면의 부드러운 반사광
+            final Shape oldClip = g.getClip();
+            g.clip(pill);
+            g.setPaint(new GradientPaint(0, (float) y, new Color(255, 255, 255, 70), 0, (float) (y + bh * 0.55), new Color(255, 255, 255, 0)));
+            g.fillRect((int) x, (int) y, (int) Math.ceil(bw), (int) Math.ceil(bh * 0.55));
+            g.setClip(oldClip);
+
+            g.setStroke(new BasicStroke(1.4f));
+            g.setColor(new Color(255, 255, 255, (int) (120 + 70 * hover)));
+            g.draw(pill);
+
+            // 글자와 화살표를 한 덩어리로 가운데에 놓는다.
+            final Font font = Theme.font(LABEL, Font.BOLD, 16);
+            final FontMetrics metrics = g.getFontMetrics(font);
+            final double arrowWidth = 18, gap = 10;
+            final double total = metrics.stringWidth(LABEL) + gap + arrowWidth;
+            final double left = x + (bw - total) / 2;
+            final float baseline = (float) (y + (bh + metrics.getAscent() - metrics.getDescent()) / 2);
+            g.setFont(font);
+            g.setColor(new Color(20, 14, 70, 70));
+            g.drawString(LABEL, (float) left, baseline + 1);
+            g.setColor(Color.WHITE);
+            g.drawString(LABEL, (float) left, baseline);
+
+            final double ax = left + metrics.stringWidth(LABEL) + gap + 3 * hover, cy = y + bh / 2;
+            final Path2D.Double arrow = new Path2D.Double();
+            arrow.moveTo(ax, cy);
+            arrow.lineTo(ax + 15, cy);
+            arrow.moveTo(ax + 10, cy - 5.5);
+            arrow.lineTo(ax + 15.5, cy);
+            arrow.lineTo(ax + 10, cy + 5.5);
+            g.setStroke(new BasicStroke(2.3f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g.draw(arrow);
+            g.dispose();
+        }
+
+        /** amount > 0이면 흰색 쪽으로 밝게, < 0이면 어둡게 섞는다. */
+        private static Color tone(Color base, float amount) {
+            final int target = amount >= 0 ? 255 : 0;
+            final float t = Math.abs(amount);
+            return new Color(Math.round(base.getRed() + (target - base.getRed()) * t),
+                    Math.round(base.getGreen() + (target - base.getGreen()) * t),
+                    Math.round(base.getBlue() + (target - base.getBlue()) * t));
+        }
+    }
+
+    // 현재 학습 카드: 월드 이름·제목은 월드맵과 같은 것을 쓴다(상단 안내와 같은 월드).
     private JPanel createLearningCard() {
         JPanel card = createInfoCard();
-        card.add(Theme.label("CURRENT LEARNING", 12, GREEN));
+        card.add(Theme.label("진행 상황", 12, GREEN));
         card.add(Box.createVerticalStrut(8));
 
-        String chapterName = service.currentChapter()
-                .map(chapter -> "Chapter %02d. %s".formatted(chapter.number(), chapter.title()))
-                .orElse("모든 미션 완료!");
-        card.add(Theme.heading(chapterName));
+        if (completed >= TOTAL_STAGES) {
+            card.add(light(Theme.heading("모든 미션 완료!")));
+        } else {
+            int world = Math.max(1, Math.min(4, frame.selectedWorld()));
+            card.add(light(Theme.heading("WORLD %02d · %s".formatted(world, JourneyMapPanel.WORLD_NAMES[world - 1]))));
+            card.add(Box.createVerticalStrut(3));
+            card.add(Theme.label(JourneyMapPanel.WORLD_TITLES[world - 1], 14, NAVY));
+        }
         card.add(Box.createVerticalStrut(5));
-        card.add(Theme.label(completed + " / " + TOTAL_STAGES + "개 단계 완료", 13, MUTED));
+        card.add(Theme.label(TOTAL_STAGES + "단계 중 " + completed + "단계 클리어", 13, MUTED));
         card.add(Box.createVerticalStrut(12));
 
         int percent = Math.round(completed * 100f / TOTAL_STAGES);
         JProgressBar progress = new JProgressBar(0, 100);
         progress.setValue(percent);
+        progress.setUI(new javax.swing.plaf.basic.BasicProgressBarUI() {
+            @Override protected Color getSelectionBackground() { return Color.WHITE; }
+            @Override protected Color getSelectionForeground() { return Color.WHITE; }
+        });
         progress.setStringPainted(true);
         progress.setString("학습 진행률  " + percent + "%");
         progress.setForeground(new Color(75, 135, 245));
-        progress.setBackground(new Color(220, 229, 243));
-        progress.setBorderPainted(false);
+        progress.setBackground(new Color(255, 255, 255, 46));
+        progress.setBorderPainted(true);
+        progress.setBorder(BorderFactory.createLineBorder(new Color(255, 255, 255, 215), 2));      // 패널과 구분되게 흰 테두리
+        progress.setOpaque(false);
         progress.setFont(progress.getFont().deriveFont(Font.BOLD, 12f));
         progress.setMaximumSize(new Dimension(Integer.MAX_VALUE, 19));
         card.add(progress);
+        // 글과 진행 막대의 왼쪽 시작이 월드마다 달라지지 않도록 모두 왼쪽 줄에 맞춘다.
+        for (Component part : card.getComponents()) {
+            if (part instanceof JComponent item) item.setAlignmentX(Component.LEFT_ALIGNMENT);
+        }
         return card;
     }
 
-    // 전체 학습 현황 카드
-    private JPanel createGoalCard() {
-        JPanel card = createInfoCard();
-        card.add(Theme.label("TODAY'S MISSION", 12, PURPLE));
-        card.add(Box.createVerticalStrut(8));
-        card.add(Theme.heading("전체 학습 현황"));
-        card.add(Box.createVerticalStrut(8));
-        card.add(Theme.label("행성 단계 " + completed + " / " + TOTAL_STAGES + "개 완료", 14, NAVY));
-        card.add(Box.createVerticalStrut(4));
-        card.add(Theme.label("남은 단계 " + (TOTAL_STAGES - completed) + "개", 14, NAVY));
-        return card;
+    private static JLabel light(JLabel label) {
+        label.setForeground(Color.WHITE);
+        return label;
+    }
+
+    // 오른쪽 아래: 연속 학습일수와 성장 포인트
+    private JPanel createStatusPills() {
+        JPanel row = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+        row.setOpaque(false);
+        row.add(createPill("♨", new Color(255, 150, 120), service.user().streakDays() + "일", "연속 학습"));
+        row.add(createPill("★", new Color(255, 205, 70), service.totalStars() * 25 + "점", "성장 포인트"));
+        JPanel host = new JPanel(new BorderLayout());
+        host.setOpaque(false);
+        host.add(row, BorderLayout.SOUTH);
+        return host;
+    }
+
+    private JPanel createPill(String icon, Color iconColor, String value, String caption) {
+        JPanel pill = new GlassPanel(16);
+        pill.setLayout(new BorderLayout(10, 0));
+        pill.setBorder(new EmptyBorder(9, 16, 9, 18));
+        JLabel mark = Theme.label(icon, 24, iconColor);
+        JLabel number = Theme.label(value, 17, Color.WHITE);
+        number.setFont(Theme.font(value, Font.BOLD, 17));
+        JLabel name = Theme.label(caption, 12, MUTED);
+        JPanel words = new JPanel();
+        words.setOpaque(false);
+        words.setLayout(new BoxLayout(words, BoxLayout.Y_AXIS));
+        words.add(number);
+        words.add(name);
+        pill.add(mark, BorderLayout.WEST);
+        pill.add(words, BorderLayout.CENTER);
+        return pill;
     }
 
     // 공통 정보 카드
@@ -147,32 +303,6 @@ final class HomePanel extends JPanel {
         card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
         card.setBorder(new EmptyBorder(19, 22, 19, 22));
         return card;
-    }
-
-    // 학습 통계
-    private JPanel createStats() {
-        JPanel panel = new GlassPanel(18);
-        panel.setLayout(new GridLayout(1, 3, 10, 0));
-        panel.setBorder(new EmptyBorder(12, 20, 12, 20));
-        panel.add(createStat("완료 단계", completed + "개"));
-        panel.add(createStat("획득 별", service.totalStars() + "개"));
-        panel.add(createStat("연속 학습", service.user().streakDays() + "일"));
-        return panel;
-    }
-
-    // 통계 항목
-    private JPanel createStat(String title, String value) {
-        JLabel name = Theme.label(title, 13, MUTED);
-        JLabel result = Theme.heading(value);
-        result.setForeground(NAVY);
-        name.setHorizontalAlignment(SwingConstants.CENTER);
-        result.setHorizontalAlignment(SwingConstants.CENTER);
-
-        JPanel panel = new JPanel(new GridLayout(2, 1, 0, 3));
-        panel.setOpaque(false);
-        panel.add(name);
-        panel.add(result);
-        return panel;
     }
 
     // 행성(월드 1~4)의 단계별 완료 수
@@ -205,11 +335,11 @@ final class HomePanel extends JPanel {
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 
             // 순백색 대신 푸른빛이 도는 반투명 배경
-            g2.setColor(new Color(242, 247, 255, 238));
+            g2.setColor(new Color(12, 20, 48, 150));
             g2.fillRoundRect(0, 0, getWidth(), getHeight(), radius, radius);
 
             // 얇고 은은한 테두리
-            g2.setColor(new Color(255, 255, 255, 190));
+            g2.setColor(new Color(255, 255, 255, 70));
             g2.setStroke(new BasicStroke(1f));
             g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, radius, radius);
 

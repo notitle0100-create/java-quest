@@ -1,42 +1,51 @@
 package kr.ac.kyonggi.javaquest;
 
 import java.awt.BasicStroke;
-import java.awt.BorderLayout;
 import java.awt.Color;
-import java.awt.Component;
-import java.awt.Dimension;
+import java.awt.Cursor;
 import java.awt.Font;
+import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
-import java.awt.Point;
+import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.event.ActionEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
-import java.awt.geom.GeneralPath;
+import java.awt.geom.Path2D;
+import java.awt.geom.Point2D;
+import java.awt.geom.Rectangle2D;
+import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BiConsumer;
 import java.util.function.IntConsumer;
 import javax.swing.AbstractAction;
-import javax.swing.BorderFactory;
 import javax.swing.JButton;
-import javax.swing.JLabel;
 import javax.swing.JPanel;
-import javax.swing.JScrollPane;
 import javax.swing.KeyStroke;
-import javax.swing.SwingConstants;
 import javax.swing.Timer;
-import javax.swing.plaf.basic.BasicButtonUI;
 
-/** Web-demo-inspired side-scrolling adventure map for the Swing app. */
+/**
+ * 월드맵: 네 행성(지구·달·토성·태양)이 한 화면에 모두 보이고, 그 사이로 스테이지 16개가 하나의 길로 이어진다.
+ *
+ * <p>배경 그림은 게임 화면과 같은 {@link CosmosArt}가 그리고, 노드·길의 위치는 {@link WorldMapLayout}이 정한다.
+ * 창 크기가 바뀌면 행성과 길이 함께 비율대로 늘고 줄어든다(가로 스크롤 없음).
+ * 기룡이는 선택한 스테이지 옆에 서고, 다른 스테이지로 옮겨 갈 때 길을 따라 걸어간다.
+ * 클리어한 스테이지까지의 길은 금빛으로 이어진다.
+ *
+ * <p>잠금 모드(기본 켜짐, {@link #setLockMode}): 앞에서부터 차례로 클리어해야 다음 스테이지·행성이 열린다.
+ * 못 깬 스테이지는 자물쇠 카드, 못 간 행성은 회색 그림자와 "?"로 보이고, 이미 클리어한 스테이지는 잠그지 않는다.
+ * 끄면(시연용) 전부 열려 있다.
+ *
+ * <p>조작: 스테이지 클릭 = 입장, ← ↑ / → ↓ = 이전·다음 스테이지, ENTER = 선택한 스테이지 입장.
+ */
 final class JourneyMapPanel extends JPanel {
-    private static final int WORLD_WIDTH = 1840;
-    private static final int WORLD_HEIGHT = 520;
-    private static final boolean BETA_PREVIEW_MODE = true;
-    private static final int[] NODE_X = {248, 680, 1120, 1570};
-    private static final int[] NODE_Y = {355, 205, 340, 205};
-    private static final String[] WORLD_TITLES = {
+    private static final long serialVersionUID = 1L;
+    private static final int WORLD_COUNT = 4;
+    // 월드 이름·제목·색은 상단바(JavaQuestFrame)의 월드 안내도 같이 쓰므로 패키지 안에 공개한다.
+    static final String[] WORLD_NAMES = {"지구", "달", "토성", "태양"};
+    static final String[] WORLD_TITLES = {
         "배열과 반복으로 데이터 다루기",
         "클래스·객체·메소드와 검색",
         "여러 클래스의 역할 분담과 객체 간 연관관계",
@@ -44,118 +53,178 @@ final class JourneyMapPanel extends JPanel {
     };
     private static final String[] TITLES = {"개념 카드", "오류 수정", "정답 수집", "코딩 보스"};
     private static final String[] SUBTITLES = {"용어 짝 맞추기", "코드 고치기", "기룡이를 좌우로 이동", "조건을 만족하는 코드"};
-    private static final String[] ICONS = {"1", "2", "3", "4"};
-    private static final PlanetTheme[] PLANETS = {
-        new PlanetTheme("지구", PlanetKind.EARTH, new Color(244, 250, 255), new Color(232, 246, 255),
-                new Color(215, 230, 249), new Color(155, 220, 151), new Color(98, 185, 128),
-                new Color(115, 210, 225), new Color(188, 151, 103), new Color(255, 231, 165)),
-        new PlanetTheme("달", PlanetKind.MOON, new Color(13, 18, 35), new Color(34, 41, 63),
-                new Color(79, 87, 109), new Color(91, 99, 119), new Color(43, 49, 69),
-                null, new Color(163, 146, 231), new Color(78, 143, 202)),
-        new PlanetTheme("토성", PlanetKind.SATURN, new Color(15, 18, 39), new Color(48, 32, 62),
-                new Color(103, 75, 112), new Color(88, 66, 91), new Color(31, 28, 47),
-                null, new Color(212, 158, 91), new Color(226, 180, 115)),
-        new PlanetTheme("태양", PlanetKind.SUN, new Color(10, 10, 24), new Color(48, 15, 34),
-                new Color(111, 38, 48), new Color(93, 30, 40), new Color(30, 13, 28),
-                null, new Color(255, 116, 55), new Color(255, 174, 75))
-    };
+    /** 행성마다의 포인트 색(월드 이름표). 각 행성의 대기권·고리·코로나 빛과 같은 계열이다. */
+    static final Color[] ACCENT = {
+        new Color(139, 188, 255), new Color(196, 208, 250), new Color(255, 204, 147), new Color(255, 170, 140)};
+    private static final Color GOLD = new Color(255, 205, 96);
+    /** 길 점선의 점마다 깔리는 어두운 테두리 색 */
+    private static final Color DOT_HALO = new Color(18, 22, 58, 125);
+    /** 선택한 스테이지(기룡이가 서 있는 곳)를 감싸는 고리 색. 어느 행성 배경 위에서도 눈에 띄는 선명한 분홍이다. */
+    private static final Color SELECT = new Color(255, 64, 160);
+    private static final Color SELECT_GLOW_OUTER = new Color(255, 64, 160, 60);
+    private static final Color SELECT_GLOW_INNER = new Color(255, 64, 160, 110);
+    private static final Color SELECT_EDGE = new Color(255, 255, 255, 235);
+    /**
+     * 월드(행성)별 스테이지 카드 색 {윗면, 아랫면 그늘}. 행성 그림 위에서 또렷이 구분되면서 월드의 분위기와 어울리게 잡았다.
+     * 흰 그림이 잘 보이도록 노랑 계열은 쓰지 않는다. 하단바의 현재 탭 표시에도 같은 색을 쓴다.
+     */
+    static final Color[][] BOX = {
+        {new Color(116, 88, 224), new Color(78, 58, 168)},      // 지구: 파랑·초록 행성 위의 보라
+        {new Color(48, 100, 222), new Color(30, 68, 166)},      // 달: 은은한 라벤더 행성 위의 코발트 파랑
+        {new Color(16, 150, 160), new Color(8, 104, 116)},      // 토성: 베이지 줄무늬 행성 위의 청록
+        {new Color(160, 56, 184), new Color(108, 34, 134)}};    // 태양: 주황 행성 위의 자주
+    /** 잠긴 카드: 지금 할 수 있는 카드가 먼저 눈에 띄도록 어두운 청회색으로 가라앉힌다. */
+    private static final Color LOCKED_FACE = new Color(86, 93, 138), LOCKED_SHADE = new Color(58, 64, 104);
+    private static final Color LOCKED_EDGE = new Color(255, 255, 255, 110), LOCKED_LOCK = new Color(192, 200, 232);
+    /** 아직 못 가는 길의 점(흐린 회색)과 그 테두리 */
+    private static final Color LOCKED_DOT = new Color(150, 158, 204, 150), LOCKED_DOT_HALO = new Color(12, 14, 40, 110);
 
     private final LearningService service;
     private final BiConsumer<Integer, Integer> openStage;
     private final IntConsumer worldChanged;
-    private final JScrollPane mapScroll;
-    private final MapWorld world;
-    private final JLabel worldProgress = new JLabel();
-    private final JLabel worldTitle = Theme.title("");
-    private final JLabel worldSubtitle = Theme.label("", 12, Theme.MUTED);
-    private final List<JButton> worldButtons = new ArrayList<>();
-    private javax.swing.JProgressBar worldProgressBar;
+    private final List<StageNode> nodes = new ArrayList<>();
+    private final MascotMarker mascot = new MascotMarker();
     private int selectedWorld;
     private int selectedStage = 1;
-    private Timer scrollTimer;
+    private WorldMapLayout layout;
+    /**
+     * 기룡이가 서 있는 길 위의 위치(길이)와 노드 기준 자리. 이동 중에는 애니메이션이 바꾼다.
+     * 자리는 옆자리(side: 1 = 오른쪽, -1 = 왼쪽)와 노드 위로 올라선 정도(lift: 0 = 노드 옆, 1 = 노드 위)로 나타낸다.
+     */
+    private double mascotAt = -1;
+    private double mascotSide = 1;
+    private double mascotLift = 0;
+    /** 선택한 노드에 도착했을 때 설 자리. 이웃 노드를 덜 가리는 곳을 고른다. */
+    private double mascotTargetSide = 1;
+    private double mascotTargetLift = 0;
+    private Timer mascotTimer;
+    /**
+     * 잠금 모드(기본 켜짐): 켜면 앞에서부터 차례로 클리어해야 다음 스테이지·행성이 열리고, 끄면 시연용으로 전부 열린다.
+     * 이미 클리어한 스테이지는 잠그지 않고 언제든 다시 할 수 있다.
+     */
+    private boolean lockMode = true;
+    /** 지금 갈 수 있는 맨 끝 스테이지의 노드 번호(= "다음 도전", 모두 클리어했으면 마지막 노드) */
+    private int progressFrontier;
+    /** 데모 상태(프레임이 들고 있어 맵을 다시 열어도 유지된다). */
+    private final DemoState demo;
+
+    /**
+     * 맵을 열면 기룡이는 길 순서로 아직 별을 못 얻은 첫 스테이지("다음 도전")에 선다.
+     * 모두 클리어했으면 initialWorld의 1단계에 선다.
+     */
+    /**
+     * 데모 모드: 켜면 처음엔 지구 1단계만 열려 있고(저장된 진행 기록과 상관없이), 앞으로 한 칸씩 이동하면 그 스테이지가 열린다.
+     * 달 1단계로 넘어가면 달의 "?"도 자동으로 사라진다. 끄면 클리어한 만큼만 열리는 원래 규칙을 쓴다.
+     */
+    static final class DemoState {
+        boolean on;
+        /** 이동으로 열린 맨 끝 노드 번호 */
+        int frontier;
+        /** 마지막으로 서 있던 노드 번호 */
+        int node;
+
+        DemoState(boolean on) {
+            this.on = on;
+        }
+    }
 
     JourneyMapPanel(LearningService service, int initialWorld,
                     BiConsumer<Integer, Integer> openStage, IntConsumer worldChanged) {
+        this(service, initialWorld, openStage, worldChanged, new DemoState(false));
+    }
+
+    JourneyMapPanel(LearningService service, int initialWorld,
+                    BiConsumer<Integer, Integer> openStage, IntConsumer worldChanged, DemoState demo) {
+        this.demo = demo;
         this.service = service;
+
         this.openStage = openStage;
         this.worldChanged = worldChanged;
-        selectedWorld = Math.max(1, Math.min(PLANETS.length, initialWorld));
-        setLayout(new BorderLayout(0, 0));
+        selectedWorld = Math.max(1, Math.min(WORLD_COUNT, initialWorld));
+        setLayout(null);
         setFocusable(true);
-        setBackground(new Color(246, 249, 255));
-        setBorder(BorderFactory.createEmptyBorder());
-        add(buildHeading(), BorderLayout.NORTH);
-
-        world = new MapWorld();
-        mapScroll = new JScrollPane(world, JScrollPane.VERTICAL_SCROLLBAR_NEVER,
-                JScrollPane.HORIZONTAL_SCROLLBAR_AS_NEEDED);
-        mapScroll.setBorder(BorderFactory.createEmptyBorder());
-        mapScroll.getViewport().setBackground(new Color(238, 247, 255));
-        mapScroll.getHorizontalScrollBar().setUnitIncrement(100);
-        add(mapScroll, BorderLayout.CENTER);
-        installKeyboardNavigation();
-        updateWorldHeader();
-        updateProgress();
-        updateWorldButtons();
-    }
-
-    private JPanel buildHeading() {
-        JPanel heading = new JPanel(new BorderLayout(20, 0));
-        heading.setOpaque(false);
-        heading.setBorder(BorderFactory.createEmptyBorder(20, 38, 15, 38));
-        JPanel titleBlock = new JPanel();
-        titleBlock.setOpaque(false);
-        titleBlock.setLayout(new javax.swing.BoxLayout(titleBlock, javax.swing.BoxLayout.Y_AXIS));
-        worldSubtitle.setFont(new Font("Malgun Gothic", Font.BOLD, 11));
-        worldSubtitle.setForeground(new Color(106, 119, 146));
-        titleBlock.add(worldSubtitle);
-        titleBlock.add(javax.swing.Box.createVerticalStrut(4));
-        worldTitle.setFont(worldTitle.getFont().deriveFont(Font.BOLD, 24f));
-        titleBlock.add(worldTitle);
-        titleBlock.add(javax.swing.Box.createVerticalStrut(9));
-        JPanel selector = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 6, 0));
-        selector.setOpaque(false);
-        for (int index = 0; index < PLANETS.length; index++) {
-            final int worldNumber = index + 1;
-            JButton button = new JButton("%02d  %s".formatted(worldNumber, PLANETS[index].name));
-            button.setName("world-" + worldNumber);
-            button.setUI(new BasicButtonUI());
-            button.setFont(new Font("Malgun Gothic", Font.BOLD, 12));
-            button.setFocusPainted(false);
-            button.setOpaque(true);
-            button.setPreferredSize(new Dimension(98, 32));
-            button.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
-            button.addActionListener(event -> selectWorld(worldNumber));
-            worldButtons.add(button);
-            selector.add(button);
+        setOpaque(true);
+        setBackground(new Color(13, 19, 40));
+        add(mascot);                                  // 먼저 넣은 부품이 맨 위에 그려진다.
+        for (int index = 0; index < WorldMapLayout.NODE_COUNT; index++) {
+            StageNode node = new StageNode(index / 4 + 1, index % 4 + 1);
+            nodes.add(node);
+            add(node);
         }
-        titleBlock.add(selector);
-        heading.add(titleBlock, BorderLayout.WEST);
+        final int next = firstUncleared();
+        progressFrontier = next >= 0 ? next : WorldMapLayout.NODE_COUNT - 1;
+        if (demo.on) {
+            demo.frontier = Math.max(demo.frontier, demo.node);
+            selectedWorld = demo.node / 4 + 1;
+            selectedStage = demo.node % 4 + 1;
+        } else if (next >= 0) {
 
-        JPanel progressCard = new JPanel();
-        progressCard.setLayout(new javax.swing.BoxLayout(progressCard, javax.swing.BoxLayout.Y_AXIS));
-        progressCard.setBackground(new Color(249, 251, 255));
-        progressCard.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(new Color(230, 234, 243)),
-                BorderFactory.createEmptyBorder(9, 12, 9, 12)));
-        worldProgress.setFont(new Font("Malgun Gothic", Font.BOLD, 12));
-        worldProgress.setForeground(new Color(72, 87, 116));
-        worldProgress.setAlignmentX(Component.LEFT_ALIGNMENT);
-        progressCard.add(worldProgress);
-        progressCard.add(javax.swing.Box.createVerticalStrut(8));
-        worldProgressBar = new javax.swing.JProgressBar(0, 4);
-        worldProgressBar.setName("world-progress-bar");
-        worldProgressBar.setPreferredSize(new Dimension(205, 8));
-        worldProgressBar.setMaximumSize(new Dimension(205, 8));
-        worldProgressBar.setAlignmentX(Component.LEFT_ALIGNMENT);
-        worldProgressBar.setBorderPainted(false);
-        worldProgressBar.setForeground(new Color(83, 190, 153));
-        worldProgressBar.setBackground(new Color(231, 235, 243));
-        progressCard.add(worldProgressBar);
-        heading.add(progressCard, BorderLayout.EAST);
-        return heading;
+            selectedWorld = next / 4 + 1;
+            selectedStage = next % 4 + 1;
+        }
+        setToolTipText("");                           // 아직 못 가는 행성 위에 마우스를 올렸을 때 안내를 띄우기 위해 등록한다.
+        installKeyboardNavigation();
     }
 
+    /** 지금 선택한(기룡이가 서 있는) 월드 번호(1~4). 상단바가 처음 열 때 월드 안내를 맞추는 데 쓴다. */
+    int selectedWorld() {
+        return selectedWorld;
+    }
+
+    boolean isLockMode() {
+        return lockMode;
+    }
+
+    /**
+     * 잠금 모드를 켜고 끈다(시연용 스위치). 켤 때 기룡이가 아직 못 가는 곳에 서 있으면 "다음 도전" 스테이지로 데려온다.
+     * 행성 그림, 카드, 길 표시가 바로 바뀐다.
+     */
+    void setLockMode(boolean on) {
+        if (lockMode == on) return;
+        lockMode = on;
+        if (on && !isStageUnlocked(selectedWorld, selectedStage)) {
+            select(frontier() / 4 + 1, frontier() % 4 + 1);
+        }
+        for (StageNode node : nodes) node.repaint();
+        repaint();
+    }
+
+    boolean isDemoMode() {
+        return demo.on;
+    }
+
+    /** 데모 모드를 켜고 끈다(시연용 스위치). 켜면 처음(지구 1단계)부터 다시 시작한다. */
+    void setDemoMode(boolean on) {
+        if (demo.on == on) return;
+        demo.on = on;
+        if (on) {
+            demo.frontier = 0;
+            demo.node = 0;
+            select(1, 1);
+        } else if (lockMode && !isStageUnlocked(selectedWorld, selectedStage)) {
+            select(frontier() / 4 + 1, frontier() % 4 + 1);
+        }
+        for (StageNode node : nodes) node.repaint();
+        repaint();
+    }
+
+    /** 지금 갈 수 있는 맨 끝 노드: 데모 중에는 이동으로 연 곳까지, 아니면 클리어한 곳 다음까지 */
+    private int frontier() {
+        return demo.on ? demo.frontier : progressFrontier;
+    }
+
+    /** 데모 모드에서 열려 있는 맨 끝 바로 다음 스테이지로 이동하면 그 스테이지(와 행성)를 연다. */
+    private boolean unlockByMoving(int index) {
+        if (!lockMode || !demo.on || index != demo.frontier + 1) return false;
+        demo.frontier = index;
+        for (StageNode node : nodes) node.repaint();
+        repaint();
+        return true;
+    }
+
+    // ================================================================
+    //  선택과 이동
+    // ================================================================
     private void installKeyboardNavigation() {
         getInputMap(WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke("RIGHT"), "nextStage");
         getInputMap(WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke("DOWN"), "nextStage");
@@ -177,810 +246,457 @@ final class JourneyMapPanel extends JPanel {
         });
     }
 
-    private void selectWorld(int worldNumber) {
-        selectWorld(worldNumber, 1);
-    }
-
-    private void selectWorld(int worldNumber, int stageNumber) {
-        int targetWorld = Math.max(1, Math.min(PLANETS.length, worldNumber));
-        int targetStage = Math.max(1, Math.min(4, stageNumber));
-        if (!isStageUnlocked(targetWorld, targetStage)) return;
-        selectedWorld = targetWorld;
-        selectedStage = targetStage;
-        world.setPlanet(PLANETS[selectedWorld - 1]);
-        world.animateToSelection();
-        world.repaint();
-        updateWorldHeader();
-        updateProgress();
-        updateWorldButtons();
-        scrollToStage(selectedStage);
-        worldChanged.accept(selectedWorld);
-    }
-
-    private void updateWorldHeader() {
-        PlanetTheme planet = PLANETS[selectedWorld - 1];
-        worldTitle.setText(WORLD_TITLES[selectedWorld - 1]);
-        worldSubtitle.setText("WORLD %02d   ·   %s".formatted(selectedWorld, planet.name));
-    }
-
-    private void updateWorldButtons() {
-        for (JButton button : worldButtons) {
-            boolean selected = button.getName().equals("world-" + selectedWorld);
-            int worldNumber = Integer.parseInt(button.getName().substring("world-".length()));
-            button.setEnabled(isWorldUnlocked(worldNumber));
-            button.setForeground(selected ? Theme.PURPLE_DARK : new Color(105, 117, 139));
-            button.setBackground(selected ? new Color(241, 239, 255) : Color.WHITE);
-            button.setBorder(BorderFactory.createCompoundBorder(
-                    BorderFactory.createLineBorder(selected ? new Color(190, 180, 239) : new Color(226, 232, 242)),
-                    BorderFactory.createEmptyBorder(4, 8, 4, 8)));
-        }
-    }
-
-    private void selectStage(int number) {
-        int targetStage = Math.max(1, Math.min(4, number));
-        if (!isStageUnlocked(selectedWorld, targetStage)) return;
-        selectedStage = targetStage;
-        world.animateToSelection();
-        world.repaint();
-        scrollToStage(selectedStage);
-    }
-
+    /** 이전(-1)·다음(+1) 스테이지로 옮긴다. 16개 스테이지가 길을 따라 한 줄로 이어져 있다. */
     private void moveSelection(int direction) {
-        int currentIndex = (selectedWorld - 1) * 4 + selectedStage - 1;
-        int nextIndex = currentIndex + direction;
-        int lastIndex = PLANETS.length * 4 - 1;
-        if (nextIndex < 0 || nextIndex > lastIndex) return;
-
-        int targetWorld = nextIndex / 4 + 1;
-        int targetStage = nextIndex % 4 + 1;
-        if (!isStageUnlocked(targetWorld, targetStage)) return;
-        if (targetWorld == selectedWorld) {
-            selectStage(targetStage);
-        } else {
-            selectWorld(targetWorld, targetStage);
+        int next = WorldMapLayout.nodeIndex(selectedWorld, selectedStage) + direction;
+        if (next < 0 || next >= WorldMapLayout.NODE_COUNT) return;
+        int world = next / 4 + 1, stage = next % 4 + 1;
+        if (!isStageUnlocked(world, stage) && !unlockByMoving(next)) {
+            nodes.get(next).shake();                  // 잠긴 곳은 흔들려서 못 간다고 알려 준다.
+            return;
         }
+        select(world, stage);
     }
 
-    private void scrollToStage(int stageNumber) {
-        int target = Math.max(0, NODE_X[stageNumber - 1] - mapScroll.getViewport().getWidth() / 2);
-        target = Math.min(target, Math.max(0, WORLD_WIDTH - mapScroll.getViewport().getWidth()));
-        animateScroll(target);
-    }
-
-    private boolean isWorldUnlocked(int worldNumber) {
-        if (BETA_PREVIEW_MODE || worldNumber <= 1) return true;
-        if (worldNumber > service.chapters().size()) return false;
-        Chapter previousWorld = service.chapters().get(worldNumber - 2);
-        for (Mission mission : previousWorld.missions()) {
-            if (service.stars(mission) <= 0) return false;
+    private void select(int world, int stage) {
+        boolean otherWorld = world != selectedWorld;
+        demo.node = WorldMapLayout.nodeIndex(world, stage);
+        selectedWorld = world;
+        selectedStage = stage;
+        if (layout != null) {
+            chooseMascotSpot();
+            walkTo(targetAt(), mascotTargetSide, mascotTargetLift);
         }
-        return true;
+        repaint();
+        if (otherWorld) worldChanged.accept(selectedWorld);
     }
 
-    private boolean isStageUnlocked(int worldNumber, int stageNumber) {
-        if (BETA_PREVIEW_MODE) return true;
-        if (worldNumber < 1 || worldNumber > PLANETS.length || stageNumber < 1 || stageNumber > 4) return false;
-        if (!isWorldUnlocked(worldNumber)) return false;
-        if (stageNumber == 1) return true;
-        Chapter chapter = service.chapters().get(worldNumber - 1);
-        for (int previousStage = 1; previousStage < stageNumber; previousStage++) {
-            if (service.stars(chapter.missions().get(previousStage - 1)) <= 0) return false;
+    private double targetAt() {
+        return layout.nodeAt[WorldMapLayout.nodeIndex(selectedWorld, selectedStage)];
+    }
+
+    /** 기룡이를 길을 따라 target 위치까지 걸어가게 한다. 먼 곳일수록 조금 더 오래 걸린다. */
+    private void walkTo(double target, double targetSide, double targetLift) {
+        if (mascotTimer != null) mascotTimer.stop();
+        if (mascotAt < 0) {
+            mascotAt = target;
+            mascotSide = targetSide;
+            mascotLift = targetLift;
+            placeMascot();
+            return;
         }
-        return true;
-    }
-
-    private void animateScroll(int targetX) {
-        if (scrollTimer != null) scrollTimer.stop();
-        int startX = mapScroll.getViewport().getViewPosition().x;
-        long startedAt = System.currentTimeMillis();
-        scrollTimer = new Timer(16, event -> {
-            double progress = Math.min(1d, (System.currentTimeMillis() - startedAt) / 360d);
+        final double fromAt = mascotAt, fromSide = mascotSide, fromLift = mascotLift;
+        final long duration = 300 + (long) Math.min(600, Math.abs(target - fromAt) * 0.8);
+        final long startedAt = System.currentTimeMillis();
+        mascotTimer = new Timer(16, event -> {
+            double progress = Math.min(1d, (System.currentTimeMillis() - startedAt) / (double) duration);
             double eased = 1 - Math.pow(1 - progress, 3);
-            int nextX = (int) Math.round(startX + (targetX - startX) * eased);
-            mapScroll.getViewport().setViewPosition(new Point(nextX, 0));
-            if (progress >= 1d) scrollTimer.stop();
+            mascotAt = fromAt + (target - fromAt) * eased;
+            mascotSide = fromSide + (targetSide - fromSide) * eased;
+            mascotLift = fromLift + (targetLift - fromLift) * eased;
+            placeMascot();
+            if (progress >= 1d) mascotTimer.stop();
         });
-        scrollTimer.start();
+        mascotTimer.start();
     }
 
-    private void updateProgress() {
-        int done = service.completedCount(currentChapter());
-        worldProgress.setText("진행도       " + done + " / 4");
-        worldProgressBar.setValue(done);
+    /** 월드의 스테이지가 하나라도 열려 있으면(= 앞 월드를 끝냈거나, 이미 클리어한 스테이지가 있으면) 그 월드는 열린 것이다. */
+    private boolean isWorldUnlocked(int world) {
+        if (!lockMode) return true;
+        for (int stage = 1; stage <= 4; stage++) {
+            if (isStageUnlocked(world, stage)) return true;
+        }
+        return false;
     }
 
-    private Chapter currentChapter() {
-        return service.chapters().get(selectedWorld - 1);
+    /**
+     * 잠금 모드에서는 "지금 갈 수 있는 맨 끝"(frontier)까지의 스테이지와 이미 클리어한 스테이지만 열린다.
+     * 잠금 모드를 끄면 전부 열린다.
+     */
+    private boolean isStageUnlocked(int world, int stage) {
+        if (world < 1 || world > WORLD_COUNT || stage < 1 || stage > 4) return false;
+        if (!lockMode) return true;
+        if (demo.on) return WorldMapLayout.nodeIndex(world, stage) <= demo.frontier;
+        return WorldMapLayout.nodeIndex(world, stage) <= progressFrontier || stageStars(world, stage) > 0;
     }
 
-    private Mission missionForStage(int stageNumber) {
-        return currentChapter().missions().get(stageNumber - 1);
+    /** 못 가는 행성의 비트가 1인 마스크(0=지구 … 3=태양) */
+    private int lockedWorldMask() {
+        int mask = 0;
+        for (int world = 1; world <= WORLD_COUNT; world++) {
+            if (!isWorldUnlocked(world)) mask |= 1 << (world - 1);
+        }
+        return mask;
     }
 
-    private final class MapWorld extends JPanel {
-        private final List<StageNode> nodes = new ArrayList<>();
-        private final List<JLabel> stageTags = new ArrayList<>();
-        private final List<JLabel> stageNames = new ArrayList<>();
-        private final List<JLabel> stageDescriptions = new ArrayList<>();
-        private final MascotMarker mascot = new MascotMarker();
-        private PlanetTheme planet = PLANETS[selectedWorld - 1];
-        private Timer mascotTimer;
+    private int stageStars(int world, int stage) {
+        return stageStars(service, world, stage);
+    }
 
-        MapWorld() {
-            setLayout(null);
-            setPreferredSize(new Dimension(WORLD_WIDTH, WORLD_HEIGHT));
-            setMinimumSize(new Dimension(WORLD_WIDTH, WORLD_HEIGHT));
-            setOpaque(true);
-            setFocusable(true);
-            add(mascot);
-            setMascotPosition(NODE_X[0] + 63, NODE_Y[0] - 116);
-            for (int stage = 1; stage <= 4; stage++) {
-                StageNode node = new StageNode(stage);
-                final int number = stage;
-                node.addActionListener(event -> {
-                    if (!isStageUnlocked(selectedWorld, number)) return;
-                    selectStage(number);
-                    openStage.accept(selectedWorld, number);
-                });
-                nodes.add(node);
-                add(node);
-                JLabel tag = new JLabel(stage == 4 ? "4단계 · 최종 보스" : "%d단계".formatted(stage), SwingConstants.CENTER);
-                tag.setFont(new Font("Malgun Gothic", Font.BOLD, 11));
-                tag.setForeground(new Color(116, 128, 151));
-                stageTags.add(tag);
-                add(tag);
-                JLabel title = new JLabel(TITLES[stage - 1], SwingConstants.CENTER);
-                title.setFont(new Font("Malgun Gothic", Font.BOLD, 15));
-                title.setForeground(new Color(35, 50, 82));
-                stageNames.add(title);
-                add(title);
-                JLabel subtitle = new JLabel(SUBTITLES[stage - 1], SwingConstants.CENTER);
-                subtitle.setFont(new Font("Malgun Gothic", Font.PLAIN, 12));
-                subtitle.setForeground(new Color(95, 109, 135));
-                stageDescriptions.add(subtitle);
-                add(subtitle);
-            }
-            setPlanet(planet);
+    private static int stageStars(LearningService service, int world, int stage) {
+        if (world > service.chapters().size()) return 0;
+        List<Mission> missions = service.chapters().get(world - 1).missions();
+        return stage <= missions.size() ? service.stars(missions.get(stage - 1)) : 0;
+    }
+
+    /** 길 순서로 아직 별을 못 얻은 첫 스테이지의 노드 번호(모두 클리어했으면 -1). */
+    private int firstUncleared() {
+        return firstUnclearedNode(service);
+    }
+
+    private static int firstUnclearedNode(LearningService service) {
+        for (int index = 0; index < WorldMapLayout.NODE_COUNT; index++) {
+            if (stageStars(service, index / 4 + 1, index % 4 + 1) <= 0) return index;
         }
+        return -1;
+    }
 
-        void setPlanet(PlanetTheme nextPlanet) {
-            planet = nextPlanet;
-            mascot.setChapter(selectedWorld);
-            boolean darkSky = planet.kind != PlanetKind.EARTH;
-            for (JLabel label : stageTags) label.setForeground(darkSky ? new Color(255, 204, 147) : new Color(103, 119, 145));
-            for (JLabel label : stageNames) label.setForeground(darkSky ? new Color(250, 247, 255) : new Color(35, 50, 82));
-            for (JLabel label : stageDescriptions) label.setForeground(darkSky ? new Color(225, 224, 238) : new Color(83, 99, 125));
-            repaint();
+    /**
+     * 지금 배우는 월드 번호(1~4): 맵을 열면 기룡이가 서는 곳, 곧 길 순서로 아직 클리어하지 못한 첫 스테이지의 월드.
+     * 모두 클리어했으면 0. 프로그램을 켤 때 홈 화면의 월드 안내를 맵과 같은 월드로 맞추는 데 쓴다.
+     */
+    static int currentWorld(LearningService service) {
+        final int node = firstUnclearedNode(service);
+        return node < 0 ? 0 : node / 4 + 1;
+    }
+
+    /** 클리어한 스테이지 중 길에서 가장 먼 것의 노드 번호(없으면 -1). */
+    private int furthestCleared() {
+        for (int index = WorldMapLayout.NODE_COUNT - 1; index >= 0; index--) {
+            if (stageStars(index / 4 + 1, index % 4 + 1) > 0) return index;
         }
+        return -1;
+    }
 
-        void updateSelection() {
-            repaint();
+    // ================================================================
+    //  배치
+    // ================================================================
+    @Override
+    public void doLayout() {
+        final int w = getWidth(), h = getHeight();
+        if (w < 8 || h < 8) return;
+        if (layout == null || layout.w != Math.max(64, w) || layout.h != Math.max(64, h)) {
+            layout = new WorldMapLayout(w, h);
         }
-
-        void animateToSelection() {
-            updateSelection();
-            if (mascotTimer != null) mascotTimer.stop();
-            int startX = mascot.getX();
-            int startY = mascot.getY();
-            int targetX = selectedStage == 4 ? NODE_X[3] - 145 : NODE_X[selectedStage - 1] + 63;
-            int targetY = NODE_Y[selectedStage - 1] - 116;
-            long startedAt = System.currentTimeMillis();
-            mascotTimer = new Timer(16, event -> {
-                double progress = Math.min(1d, (System.currentTimeMillis() - startedAt) / 420d);
-                double eased = 1 - Math.pow(1 - progress, 3);
-                int x = (int) Math.round(startX + (targetX - startX) * eased);
-                int y = (int) Math.round(startY + (targetY - startY) * eased);
-                setMascotPosition(x, y);
-                if (progress >= 1d) mascotTimer.stop();
-            });
-            mascotTimer.start();
+        for (StageNode node : nodes) node.place(layout);
+        chooseMascotSpot();
+        if (mascotTimer == null || !mascotTimer.isRunning()) {
+            mascotAt = targetAt();
+            mascotSide = mascotTargetSide;
+            mascotLift = mascotTargetLift;
         }
+        placeMascot();
+    }
 
-        private void setMascotPosition(int x, int y) {
-            mascot.setBounds(x, y, 76, 125);
-        }
+    /**
+     * 길 위 at 지점의 노드 곁에 서 있는 기룡이의 자리. 화면 밖으로 나가지 않게 맞춘다.
+     * lift가 0이면 노드 옆(side 1 = 오른쪽, -1 = 왼쪽)에, 1이면 노드 위(윗면에 발을 얹고)에 선다.
+     * 노드 위에서는 side가 노드 가운데에서 얼마나 비껴 설지(-1 = 조금 왼쪽, 0 = 가운데, 1 = 조금 오른쪽)를 뜻한다.
+     */
+    private Rectangle mascotRect(double at, double side, double lift) {
+        Point2D.Double p = layout.pointAt(at);
+        double size = layout.nodeSize;
+        int width = (int) Math.round(size * 0.95);
+        int height = (int) Math.round(width * 125.0 / 76.0);
+        double beside = side * (size * 0.52 + width / 2.0);
+        double above = side * 0.10 * size;
+        double feet = p.y + size * 0.20 * (1 - lift) + (-size * 0.36) * lift;
+        double x = p.x + beside * (1 - lift) + above * lift - width / 2.0;
+        double y = feet - height;
+        x = Math.max(4, Math.min(getWidth() - 4 - width, x));
+        if (y < 4) y = 4;
+        return new Rectangle((int) Math.round(x), (int) Math.round(y), width, height);
+    }
 
-        @Override
-        public void doLayout() {
-            for (int index = 0; index < nodes.size(); index++) {
-                int x = NODE_X[index];
-                int y = NODE_Y[index];
-                nodes.get(index).setBounds(x - 44, y - 44, 88, 88);
-                getComponent(2 + index * 4).setBounds(x - 98, y + 48, 196, 18);
-                getComponent(3 + index * 4).setBounds(x - 98, y + 65, 196, 24);
-                getComponent(4 + index * 4).setBounds(x - 108, y + 89, 216, 20);
-            }
-            if (mascotTimer == null || !mascotTimer.isRunning()) {
-                int mascotX = selectedStage == 4 ? NODE_X[3] - 145 : NODE_X[selectedStage - 1] + 63;
-                int mascotY = NODE_Y[selectedStage - 1] - 116;
-                setMascotPosition(mascotX, mascotY);
-            }
-        }
-
-        @Override
-        protected void paintComponent(Graphics graphics) {
-            super.paintComponent(graphics);
-            Graphics2D g = (Graphics2D) graphics.create();
-            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            g.setPaint(new java.awt.GradientPaint(0, 0, planet.skyTop, 0, WORLD_HEIGHT, planet.skyBottom));
-            g.fillRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
-            paintHorizon(g);
-            paintTrail(g);
-            paintLandscape(g);
-            if (planet.kind == PlanetKind.EARTH) paintEarthAdventureDetails(g);
-            paintStageLabelBackdrops(g);
-            paintControlsHud(g);
-            g.dispose();
-        }
-
-        private void paintStageLabelBackdrops(Graphics2D g) {
-            boolean darkSky = planet.kind != PlanetKind.EARTH;
-            for (int index = 0; index < NODE_X.length; index++) {
-                int x = NODE_X[index] - 102;
-                int y = NODE_Y[index] + 47;
-                g.setColor(darkSky ? new Color(13, 18, 36, 166) : new Color(255, 255, 255, 190));
-                g.fillRoundRect(x, y, 204, 66, 17, 17);
-                g.setColor(darkSky ? new Color(231, 224, 248, 56) : new Color(255, 255, 255, 220));
-                g.setStroke(new BasicStroke(1));
-                g.drawRoundRect(x, y, 204, 66, 17, 17);
+    /**
+     * 선택한 노드의 오른쪽 옆, 왼쪽 옆, 위 중에서 다른 노드(와 자기 노드)를 가장 덜 가리는 자리를 고른다.
+     * 옆자리가 비슷하면 오른쪽을 쓰고, 노드 위는 양옆이 다른 노드에 걸릴 때(길이 ∪자로 꺾이는 곳의 나란한 두 노드 등)만 쓴다.
+     * 두 노드 사이 빈틈에 서면 어느 노드에 서 있는지 알 수 없고 길도 가리기 때문이다.
+     */
+    private void chooseMascotSpot() {
+        final int selectedIndex = WorldMapLayout.nodeIndex(selectedWorld, selectedStage);
+        final double at = layout.nodeAt[selectedIndex];
+        final Rectangle rightArea = mascotRect(at, 1, 0), leftArea = mascotRect(at, -1, 0);
+        final double right = mascotCover(rightArea, selectedIndex, false) + betweenPenalty(rightArea, selectedIndex);
+        final double left = mascotCover(leftArea, selectedIndex, false) + betweenPenalty(leftArea, selectedIndex) + 1;
+        // 노드 위에서는 발이 선택한 노드의 윗면에 살짝 닿는 것이 정상이라 그만큼의 겹침은 세지 않는다.
+        // (화면 위쪽 끝에서 기룡이가 밀려 내려와 노드 번호를 가리게 되면 그 초과분은 크게 센다.)
+        // 노드 위 자리는 조금 왼쪽·가운데·조금 오른쪽 중에서 고른다(별 배지가 오른쪽 위에 있어 왼쪽을 먼저 쓴다).
+        final double s = layout.nodeSize;
+        final Rectangle2D selected = new Rectangle2D.Double(
+                layout.nodes[selectedIndex].x - s / 2, layout.nodes[selectedIndex].y - s / 2, s, s);
+        double top = Double.MAX_VALUE, topSide = 0;
+        for (int step = 0; step < 3; step++) {
+            final double candidate = step - 1;                       // -1, 0, 1
+            final Rectangle area = mascotRect(at, candidate, 1);
+            final Rectangle2D self = selected.createIntersection(area);
+            final double selfArea = self.isEmpty() ? 0 : self.getWidth() * self.getHeight();
+            final double allowed = area.width * (0.14 * s + 2);
+            final double cover = mascotCover(area, selectedIndex, true) + 3 * Math.max(0, selfArea - allowed)
+                    + 0.045 * s * s + step * 0.5;
+            if (cover < top) {
+                top = cover;
+                topSide = candidate;
             }
         }
-
-        private void paintControlsHud(Graphics2D g) {
-            String controls = BETA_PREVIEW_MODE
-                    ? "베타   ·   ←  → 이동     ENTER 입장"
-                    : "←  → 이동     ENTER 입장";
-            int width = BETA_PREVIEW_MODE ? 356 : 296;
-            int x = (WORLD_WIDTH - width) / 2;
-            int y = WORLD_HEIGHT - 46;
-            g.setColor(new Color(13, 19, 38, 214));
-            g.fillRoundRect(x, y, width, 32, 16, 16);
-            g.setColor(new Color(240, 235, 249));
-            g.setFont(new Font("Malgun Gothic", Font.BOLD, 12));
-            int textWidth = g.getFontMetrics().stringWidth(controls);
-            g.drawString(controls, x + (width - textWidth) / 2, y + 21);
-        }
-
-        private void paintHorizon(Graphics2D g) {
-            switch (planet.kind) {
-                case EARTH -> {
-                    paintOrb(g, 1070, 35, 102, planet.orb, new Color(255, 231, 165, 62));
-                    drawMountain(g, 80, 120, 410, 300, planet.mountain);
-                    drawMountain(g, 670, 105, 510, 320, blend(planet.mountain, Color.WHITE, .14f));
-                    drawMountain(g, 1330, 126, 400, 280, blend(planet.mountain, Color.WHITE, .36f));
-                    paintClouds(g, new Color(255, 255, 255, 165));
-                }
-                case MOON -> {
-                    paintStars(g);
-                    paintEarthInSky(g, 1125, 42, 88);
-                    paintMoonHorizon(g);
-                }
-                case SATURN -> {
-                    paintStars(g);
-                    paintSaturnHorizon(g);
-                }
-                case SUN -> {
-                    paintSolarHorizon(g);
-                }
-            }
-        }
-
-        private void paintMoonHorizon(Graphics2D g) {
-            GeneralPath farPlain = new GeneralPath();
-            farPlain.moveTo(0, 320);
-            farPlain.curveTo(270, 312, 470, 322, 720, 316);
-            farPlain.curveTo(1010, 308, 1220, 320, 1480, 313);
-            farPlain.curveTo(1640, 309, 1750, 316, 1840, 310);
-            farPlain.lineTo(1840, 382);
-            farPlain.lineTo(0, 382);
-            farPlain.closePath();
-            g.setColor(new Color(83, 91, 112, 145));
-            g.fill(farPlain);
-
-            GeneralPath horizonLine = new GeneralPath();
-            horizonLine.moveTo(0, 320);
-            horizonLine.curveTo(270, 312, 470, 322, 720, 316);
-            horizonLine.curveTo(1010, 308, 1220, 320, 1480, 313);
-            horizonLine.curveTo(1640, 309, 1750, 316, 1840, 310);
-            g.setColor(new Color(198, 207, 225, 55));
-            g.setStroke(new BasicStroke(2));
-            g.draw(horizonLine);
-        }
-
-        private void paintSaturnHorizon(Graphics2D g) {
-            paintRingSystem(g, false);
-            paintSaturnPlanet(g, 860, 80, 260);
-            paintRingSystem(g, true);
-            g.setColor(new Color(247, 215, 175, 135));
-            for (int[] dust : new int[][]{{325, 139, 3}, {515, 266, 2}, {1240, 128, 3},
-                {1192, 285, 2}, {405, 318, 2}, {1105, 65, 2}}) {
-                g.fillOval(dust[0], dust[1], dust[2], dust[2]);
-            }
-        }
-
-        private void paintRingSystem(Graphics2D g, boolean frontArc) {
-            java.awt.geom.AffineTransform before = g.getTransform();
-            int centerX = 990;
-            int centerY = 210;
-            g.rotate(-.115, centerX, centerY);
-            if (!frontArc) {
-                g.setColor(new Color(79, 59, 98, 115));
-                g.setStroke(new BasicStroke(56, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-                g.drawOval(140, 40, 1700, 340);
-                g.setColor(new Color(157, 111, 94, 155));
-                g.setStroke(new BasicStroke(30, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-                g.drawOval(140, 40, 1700, 340);
-                g.setColor(new Color(246, 207, 154, 220));
-                g.setStroke(new BasicStroke(5));
-                g.drawOval(140, 40, 1700, 340);
-                g.setColor(new Color(103, 80, 120, 170));
-                g.setStroke(new BasicStroke(14));
-                g.drawOval(218, 69, 1544, 282);
-                g.setColor(new Color(222, 181, 135, 125));
-                g.setStroke(new BasicStroke(4));
-                g.drawOval(270, 96, 1440, 228);
-            } else {
-                g.setColor(new Color(232, 180, 126, 225));
-                g.setStroke(new BasicStroke(23, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-                g.drawArc(140, 40, 1700, 340, 180, 180);
-                g.setColor(new Color(255, 228, 184, 240));
-                g.setStroke(new BasicStroke(4));
-                g.drawArc(140, 40, 1700, 340, 180, 180);
-            }
-            g.setTransform(before);
-        }
-
-        private void paintSaturnPlanet(Graphics2D g, int x, int y, int size) {
-            java.awt.geom.Ellipse2D.Double disk = new java.awt.geom.Ellipse2D.Double(x, y, size, size);
-            java.awt.Shape previousClip = g.getClip();
-            g.setClip(disk);
-            g.setPaint(new java.awt.GradientPaint(x, y, new Color(246, 211, 158),
-                    x + size, y + size, new Color(139, 91, 82)));
-            g.fill(disk);
-            for (int band = 0; band < 9; band++) {
-                int bandY = y + 35 + band * 31;
-                int alpha = band % 2 == 0 ? 78 : 42;
-                g.setColor(new Color(band % 3 == 0 ? 105 : 255,
-                        band % 3 == 0 ? 72 : 226, band % 3 == 0 ? 82 : 176, alpha));
-                g.fillOval(x - 22, bandY, size + 44, 17 + band % 3 * 5);
-            }
-            g.setColor(new Color(115, 70, 74, 145));
-            g.fillOval(x + 86, y + 142, 67, 24);
-            g.setColor(new Color(255, 237, 202, 100));
-            g.fillOval(x + 66, y + 41, 95, 19);
-            g.setClip(previousClip);
-            g.setColor(new Color(255, 231, 185, 120));
-            g.setStroke(new BasicStroke(2));
-            g.draw(disk);
-            g.setColor(new Color(21, 20, 40, 55));
-            g.fillArc(x, y, size, size, 255, 175);
-        }
-
-        private void paintEarthInSky(Graphics2D g, int x, int y, int size) {
-            paintOrb(g, x, y, size, planet.orb, new Color(101, 158, 231, 48));
-            g.setColor(new Color(98, 157, 111, 195));
-            g.fillOval(x + 16, y + 24, 25, 14);
-            g.fillOval(x + 47, y + 45, 20, 13);
-            g.fillOval(x + 58, y + 17, 13, 10);
-            g.setColor(new Color(243, 249, 255, 205));
-            g.fillOval(x + 19, y + 17, 24, 7);
-            g.fillOval(x + 46, y + 61, 19, 6);
-            g.setColor(new Color(17, 30, 53, 80));
-            g.fillArc(x + 1, y + 1, size - 2, size - 2, 250, 175);
-        }
-
-        private void paintEarthAdventureDetails(Graphics2D g) {
-            paintCamp(g, 66, 390);
-            paintTrailSign(g, 470, 366);
-            paintTrailSign(g, 1365, 368);
-            paintFootbridge(g, 883, 447, 142);
-        }
-
-        private void paintCamp(Graphics2D g, int x, int baseY) {
-            g.setColor(new Color(66, 119, 81, 48));
-            g.fillOval(x - 8, baseY - 7, 82, 17);
-            g.setColor(new Color(184, 123, 76));
-            g.fillPolygon(new int[]{x, x + 31, x + 63}, new int[]{baseY, baseY - 43, baseY}, 3);
-            g.setColor(new Color(245, 218, 165));
-            g.fillPolygon(new int[]{x + 31, x + 63, x + 63}, new int[]{baseY - 43, baseY, baseY}, 3);
-            g.setColor(new Color(105, 76, 57));
-            g.fillRoundRect(x + 25, baseY - 21, 13, 21, 5, 5);
-            g.setColor(new Color(255, 220, 139));
-            g.fillOval(x + 72, baseY - 15, 12, 12);
-            g.setColor(new Color(234, 148, 75));
-            g.fillOval(x + 75, baseY - 12, 6, 8);
-        }
-
-        private void paintTrailSign(Graphics2D g, int centerX, int baseY) {
-            g.setColor(new Color(101, 75, 53, 210));
-            g.fillRoundRect(centerX - 4, baseY - 52, 8, 54, 4, 4);
-            int boardY = baseY - 47;
-            g.setColor(new Color(190, 143, 91));
-            g.fillRoundRect(centerX - 25, boardY, 48, 17, 5, 5);
-            g.fillPolygon(
-                    new int[]{centerX + 16, centerX + 31, centerX + 16},
-                    new int[]{boardY, boardY + 8, boardY + 17}, 3);
-            g.setColor(new Color(255, 236, 194, 220));
-            g.setStroke(new BasicStroke(2, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-            g.drawLine(centerX - 15, boardY + 8, centerX + 15, boardY + 8);
-        }
-
-        private void paintFootbridge(Graphics2D g, int x, int y, int width) {
-            g.setColor(new Color(55, 104, 119, 72));
-            g.fillRoundRect(x - 8, y + 7, width + 16, 22, 8, 8);
-            g.setColor(new Color(105, 76, 55));
-            g.setStroke(new BasicStroke(5, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-            g.drawLine(x + 5, y + 10, x + width - 5, y + 10);
-            g.drawLine(x + 5, y + 25, x + width - 5, y + 25);
-            g.setColor(new Color(184, 133, 83));
-            g.fillRoundRect(x, y + 12, width, 11, 5, 5);
-            g.setColor(new Color(235, 194, 132));
-            for (int plankX = x + 9; plankX < x + width - 4; plankX += 17) {
-                g.drawLine(plankX, y + 13, plankX, y + 21);
-            }
-        }
-
-        private void paintClouds(Graphics2D g, Color color) {
-            g.setColor(color);
-            for (int x : new int[]{270, 825, 1430}) {
-                g.fillOval(x, 94, 82, 25);
-                g.fillOval(x + 28, 78, 72, 41);
-                g.fillOval(x + 63, 96, 70, 23);
-            }
-        }
-
-        private void paintStars(Graphics2D g) {
-            g.setColor(new Color(255, 255, 255, 205));
-            for (int[] star : new int[][]{
-                {150, 58, 3}, {410, 106, 2}, {600, 48, 3}, {870, 72, 2}, {1375, 57, 3},
-                {1510, 112, 2}, {1660, 65, 3}, {300, 162, 2}, {940, 145, 2}, {1285, 178, 2}
-            }) {
-                g.fillOval(star[0], star[1], star[2] * 2, star[2] * 2);
-            }
-        }
-
-        private void paintOrb(Graphics2D g, int x, int y, int size, Color face, Color halo) {
-            g.setColor(halo);
-            g.fillOval(x - 24, y - 24, size + 48, size + 48);
-            g.setColor(face);
-            g.fillOval(x, y, size, size);
-        }
-
-        private void drawSaturn(Graphics2D g) {
-            int centerX = 1135;
-            int centerY = 97;
-            java.awt.geom.AffineTransform before = g.getTransform();
-            g.rotate(-.16, centerX, centerY);
-            g.setColor(new Color(195, 145, 82, 150));
-            g.setStroke(new BasicStroke(19));
-            g.drawOval(centerX - 92, centerY - 28, 184, 74);
-            g.setColor(new Color(255, 227, 170, 230));
-            g.setStroke(new BasicStroke(7));
-            g.drawOval(centerX - 92, centerY - 28, 184, 74);
-            g.setTransform(before);
-            paintOrb(g, centerX - 42, centerY - 42, 84, planet.orb, new Color(255, 223, 160, 54));
-            g.setColor(new Color(188, 138, 84, 100));
-            g.fillOval(centerX - 20, centerY - 16, 17, 11);
-            g.fillOval(centerX + 8, centerY + 7, 12, 8);
-        }
-
-        private void paintSolarHorizon(Graphics2D g) {
-            int centerX = 1000;
-            int centerY = 200;
-            float radius = 525f;
-            g.setPaint(new java.awt.RadialGradientPaint(centerX, centerY, radius,
-                    new float[]{0f, .38f, .76f, 1f},
-                    new Color[]{new Color(255, 77, 29, 75), new Color(238, 44, 38, 42),
-                        new Color(144, 24, 55, 20), new Color(90, 12, 40, 0)}));
-            g.fillOval(centerX - (int) radius, centerY - (int) radius,
-                    (int) radius * 2, (int) radius * 2);
-            paintSolarFlares(g, centerX, centerY, 202);
-            paintSolarDisk(g, centerX - 200, centerY - 200, 400);
-            paintEmbers(g);
-        }
-
-        private void paintSolarFlares(Graphics2D g, int centerX, int centerY, int innerRadius) {
-            for (int angle = 0; angle < 360; angle += 12) {
-                double radians = Math.toRadians(angle);
-                int outerRadius = innerRadius + 45 + (angle * 17 % 88);
-                int x1 = centerX + (int) (innerRadius * Math.cos(radians));
-                int y1 = centerY + (int) (innerRadius * Math.sin(radians));
-                int x2 = centerX + (int) (outerRadius * Math.cos(radians));
-                int y2 = centerY + (int) (outerRadius * Math.sin(radians));
-                g.setColor(angle % 24 == 0 ? new Color(255, 103, 49, 116)
-                        : new Color(255, 177, 75, 70));
-                g.setStroke(new BasicStroke(angle % 24 == 0 ? 5 : 2,
-                        BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-                g.drawLine(x1, y1, x2, y2);
-            }
-        }
-
-        private void paintSolarDisk(Graphics2D g, int x, int y, int size) {
-            java.awt.geom.Ellipse2D.Double disk = new java.awt.geom.Ellipse2D.Double(x, y, size, size);
-            java.awt.Shape previousClip = g.getClip();
-            g.setClip(disk);
-            g.setPaint(new java.awt.RadialGradientPaint(x + size * .39f, y + size * .34f, size * .82f,
-                    new float[]{0f, .42f, .78f, 1f},
-                    new Color[]{new Color(255, 239, 157), new Color(255, 173, 67),
-                        new Color(245, 83, 41), new Color(172, 34, 49)}));
-            g.fill(disk);
-            for (int swirl = 0; swirl < 7; swirl++) {
-                int startX = x + 18 + swirl * 23;
-                int startY = y + 45 + swirl * 43;
-                GeneralPath plasmaFlow = new GeneralPath();
-                plasmaFlow.moveTo(startX, startY);
-                plasmaFlow.curveTo(startX + 100, startY - 50, startX + 133, startY + 45, startX + 202, startY + 12);
-                plasmaFlow.curveTo(startX + 257, startY - 15, startX + 299, startY + 46, x + size + 25, startY - 8);
-                g.setColor(swirl % 2 == 0 ? new Color(255, 234, 141, 44)
-                        : new Color(149, 30, 44, 46));
-                g.setStroke(new BasicStroke(9 + swirl % 3 * 4, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-                g.draw(plasmaFlow);
-            }
-            g.setColor(new Color(128, 28, 43, 125));
-            g.fillOval(x + 90, y + 127, 57, 30);
-            g.fillOval(x + 274, y + 252, 39, 22);
-            g.setColor(new Color(255, 244, 174, 155));
-            g.fillOval(x + 124, y + 78, 78, 17);
-            g.fillOval(x + 241, y + 180, 93, 13);
-            g.setClip(previousClip);
-            g.setColor(new Color(255, 187, 91, 225));
-            g.setStroke(new BasicStroke(4));
-            g.draw(disk);
-        }
-
-        private void paintEmbers(Graphics2D g) {
-            for (int[] ember : new int[][]{
-                {115, 180, 4}, {330, 78, 3}, {520, 261, 3}, {1270, 96, 4}, {1188, 290, 3},
-                {410, 315, 3}, {82, 320, 2}, {1040, 51, 3}, {1232, 218, 2}
-            }) {
-                g.setColor(new Color(255, 147, 73, 196));
-                g.fillOval(ember[0], ember[1], ember[2], ember[2]);
-            }
-        }
-
-        private void drawMountain(Graphics2D g, int x, int y, int width, int height, Color color) {
-            GeneralPath mountain = new GeneralPath();
-            mountain.moveTo(x, y + height);
-            mountain.lineTo(x + width * .1, y + height * .48);
-            mountain.lineTo(x + width * .27, y + height * .67);
-            mountain.lineTo(x + width * .49, y);
-            mountain.lineTo(x + width * .67, y + height * .58);
-            mountain.lineTo(x + width * .79, y + height * .4);
-            mountain.lineTo(x + width, y + height);
-            mountain.closePath();
-            g.setColor(color);
-            g.fill(mountain);
-        }
-
-        private void paintTrail(Graphics2D g) {
-            GeneralPath path = new GeneralPath();
-            path.moveTo(NODE_X[0], NODE_Y[0]);
-            path.curveTo(400, 350, 450, 215, NODE_X[1], NODE_Y[1]);
-            path.curveTo(860, 190, 940, 210, NODE_X[2], NODE_Y[2]);
-            path.curveTo(1320, 395, 1395, 205, NODE_X[3], NODE_Y[3]);
-            g.setStroke(new BasicStroke(24, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND, 10, new float[]{3, 2}, 0));
-            g.setColor(withAlpha(planet.path, 145));
-            g.draw(path);
-            g.setStroke(new BasicStroke(7, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND, 10, new float[]{2, 3}, 0));
-            Color trailHighlight = planet.kind == PlanetKind.MOON ? new Color(235, 231, 255, 220)
-                    : planet.kind == PlanetKind.SATURN ? new Color(255, 228, 177, 225)
-                    : planet.kind == PlanetKind.SUN ? new Color(255, 218, 157, 235)
-                    : new Color(255, 255, 255, 225);
-            g.setColor(trailHighlight);
-            g.draw(path);
-        }
-
-        private void paintLandscape(Graphics2D g) {
-            if (planet.kind == PlanetKind.MOON) {
-                paintMoonSurface(g);
-                return;
-            }
-            if (planet.kind == PlanetKind.SATURN) {
-                paintSaturnCloudDeck(g);
-                return;
-            }
-            if (planet.kind == PlanetKind.SUN) {
-                paintSolarSurface(g);
-                return;
-            }
-            GeneralPath hill = new GeneralPath();
-            hill.moveTo(0, 366);
-            hill.curveTo(340, 275, 480, 441, 825, 366);
-            hill.curveTo(1120, 295, 1380, 425, 1840, 335);
-            hill.lineTo(1840, WORLD_HEIGHT);
-            hill.lineTo(0, WORLD_HEIGHT);
-            hill.closePath();
-            g.setPaint(new java.awt.GradientPaint(0, 360, planet.groundTop, 0, WORLD_HEIGHT, planet.groundBottom));
-            g.fill(hill);
-            g.setColor(planet.kind == PlanetKind.MOON
-                    ? new Color(255, 255, 255, 35) : new Color(255, 255, 255, 48));
-            g.setStroke(new BasicStroke(4));
-            g.drawArc(30, 360, 1780, 180, 0, 180);
-            if (planet.river != null) {
-                g.setColor(withAlpha(planet.river, 205));
-                GeneralPath river = new GeneralPath();
-                river.moveTo(0, 465);
-                river.curveTo(320, 430, 470, 502, 770, 463);
-                river.curveTo(1110, 420, 1330, 494, 1840, 450);
-                river.lineTo(1840, 520);
-                river.lineTo(0, 520);
-                river.closePath();
-                g.fill(river);
-            }
-        }
-
-        private void paintMoonSurface(Graphics2D g) {
-            GeneralPath plain = new GeneralPath();
-            plain.moveTo(0, 350);
-            plain.curveTo(270, 340, 470, 357, 720, 349);
-            plain.curveTo(1010, 339, 1230, 355, 1480, 347);
-            plain.curveTo(1630, 342, 1750, 351, 1840, 343);
-            plain.lineTo(1840, WORLD_HEIGHT);
-            plain.lineTo(0, WORLD_HEIGHT);
-            plain.closePath();
-            g.setPaint(new java.awt.GradientPaint(0, 348, planet.groundTop, 0, WORLD_HEIGHT, planet.groundBottom));
-            g.fill(plain);
-
-            g.setColor(new Color(200, 207, 224, 38));
-            g.setStroke(new BasicStroke(2));
-            g.drawLine(0, 363, WORLD_WIDTH, 353);
-            paintMoonCrater(g, 100, 438, 112, 27);
-            paintMoonCrater(g, 490, 405, 78, 19);
-            paintMoonCrater(g, 900, 429, 128, 31);
-            paintMoonCrater(g, 1375, 409, 91, 22);
-            paintMoonCrater(g, 1740, 458, 142, 34);
-            paintMoonRock(g, 397, 378, 25, 17);
-            paintMoonRock(g, 775, 368, 20, 14);
-            paintMoonRock(g, 1260, 379, 29, 18);
-            paintMoonRock(g, 1605, 370, 23, 15);
-        }
-
-        private void paintMoonCrater(Graphics2D g, int centerX, int centerY, int width, int height) {
-            int x = centerX - width / 2;
-            int y = centerY - height / 2;
-            g.setColor(new Color(29, 35, 52, 100));
-            g.fillOval(x, y + 4, width, height);
-            g.setColor(new Color(205, 212, 229, 70));
-            g.setStroke(new BasicStroke(3));
-            g.drawArc(x, y, width, height, 15, 165);
-            g.setColor(new Color(47, 54, 73, 190));
-            g.fillOval(x + 6, y + 5, width - 12, Math.max(5, height - 9));
-            g.setColor(new Color(185, 193, 213, 45));
-            g.setStroke(new BasicStroke(2));
-            g.drawArc(x + 9, y + 7, width - 18, Math.max(4, height - 13), 10, 150);
-        }
-
-        private void paintMoonRock(Graphics2D g, int centerX, int baseY, int width, int height) {
-            g.setColor(new Color(25, 31, 48, 75));
-            g.fillOval(centerX - width / 2 - 4, baseY - 3, width + 8, 8);
-            GeneralPath rock = new GeneralPath();
-            rock.moveTo(centerX - width / 2, baseY);
-            rock.lineTo(centerX - width / 3, baseY - height * .65f);
-            rock.lineTo(centerX + width * .1f, baseY - height);
-            rock.lineTo(centerX + width / 2, baseY - height * .58f);
-            rock.lineTo(centerX + width / 2, baseY);
-            rock.closePath();
-            g.setColor(new Color(93, 101, 122));
-            g.fill(rock);
-            g.setColor(new Color(200, 207, 222, 85));
-            g.setStroke(new BasicStroke(2));
-            g.drawLine(centerX - width / 3, baseY - Math.round(height * .62f),
-                    centerX + width / 10, baseY - height + 2);
-        }
-
-        private void paintSaturnCloudDeck(Graphics2D g) {
-            GeneralPath cloudDeck = new GeneralPath();
-            cloudDeck.moveTo(0, 365);
-            cloudDeck.curveTo(260, 346, 485, 373, 750, 359);
-            cloudDeck.curveTo(1035, 345, 1265, 370, 1515, 356);
-            cloudDeck.curveTo(1640, 350, 1750, 363, 1840, 350);
-            cloudDeck.lineTo(1840, WORLD_HEIGHT);
-            cloudDeck.lineTo(0, WORLD_HEIGHT);
-            cloudDeck.closePath();
-            g.setPaint(new java.awt.GradientPaint(0, 355, new Color(91, 70, 98),
-                    0, WORLD_HEIGHT, new Color(29, 27, 45)));
-            g.fill(cloudDeck);
-
-            g.setColor(new Color(236, 181, 129, 52));
-            g.setStroke(new BasicStroke(3, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-            g.drawLine(0, 370, WORLD_WIDTH, 358);
-            for (int row = 0; row < 4; row++) {
-                int y = 394 + row * 42;
-                g.setColor(new Color(218, 166, 142, 24 + row * 3));
-                g.setStroke(new BasicStroke(7 - row, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-                g.drawArc(-120 + row * 120, y, 930, 96, 12, 156);
-                g.drawArc(720 + row * 70, y - 18, 1110, 120, 198, 146);
-            }
-            paintSaturnStorm(g, 310, 452, 118, 38);
-            paintSaturnStorm(g, 985, 494, 156, 47);
-            paintSaturnStorm(g, 1580, 440, 107, 32);
-        }
-
-        private void paintSaturnStorm(Graphics2D g, int centerX, int centerY, int width, int height) {
-            g.setColor(new Color(23, 23, 41, 120));
-            g.fillOval(centerX - width / 2, centerY - height / 2 + 5, width, height);
-            g.setColor(new Color(209, 152, 122, 66));
-            g.setStroke(new BasicStroke(3));
-            g.drawArc(centerX - width / 2, centerY - height / 2, width, height, 14, 192);
-            g.setColor(new Color(113, 77, 103, 112));
-            g.fillOval(centerX - width / 3, centerY - height / 3, width * 2 / 3, height * 2 / 3);
-        }
-
-        private void paintSolarSurface(Graphics2D g) {
-            int[][] ridge = {
-                {0, 375}, {95, 367}, {172, 379}, {268, 359}, {352, 376}, {472, 364},
-                {558, 381}, {668, 362}, {785, 378}, {896, 358}, {1010, 377}, {1115, 359},
-                {1215, 379}, {1320, 365}, {1430, 382}, {1540, 361}, {1660, 378}, {1760, 359}, {1840, 370}
-            };
-            GeneralPath crust = new GeneralPath();
-            crust.moveTo(ridge[0][0], ridge[0][1]);
-            for (int point = 1; point < ridge.length; point++) {
-                crust.lineTo(ridge[point][0], ridge[point][1]);
-            }
-            crust.lineTo(1840, WORLD_HEIGHT);
-            crust.lineTo(0, WORLD_HEIGHT);
-            crust.closePath();
-            g.setPaint(new java.awt.GradientPaint(0, 365, new Color(91, 31, 41),
-                    0, WORLD_HEIGHT, new Color(23, 12, 27)));
-            g.fill(crust);
-
-            GeneralPath crustEdge = new GeneralPath();
-            crustEdge.moveTo(ridge[0][0], ridge[0][1]);
-            for (int point = 1; point < ridge.length; point++) {
-                crustEdge.lineTo(ridge[point][0], ridge[point][1]);
-            }
-            g.setColor(new Color(255, 116, 61, 190));
-            g.setStroke(new BasicStroke(3, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-            g.draw(crustEdge);
-
-            for (int[] crack : new int[][]{
-                {158, 396, 34, 22}, {431, 408, 43, 27}, {716, 397, 38, 30},
-                {1000, 410, 47, 29}, {1278, 397, 42, 32}, {1587, 411, 46, 30}
-            }) {
-                GeneralPath fissure = new GeneralPath();
-                fissure.moveTo(crack[0], crack[1]);
-                fissure.lineTo(crack[0] + crack[2] / 2, crack[1] + crack[3] / 2);
-                fissure.lineTo(crack[0] + crack[2] / 3, crack[1] + crack[3]);
-                fissure.moveTo(crack[0] + crack[2] / 2, crack[1] + crack[3] / 2);
-                fissure.lineTo(crack[0] + crack[2], crack[1] + crack[3] / 3);
-                g.setColor(new Color(255, 91, 49, 125));
-                g.setStroke(new BasicStroke(7, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-                g.draw(fissure);
-                g.setColor(new Color(255, 202, 103, 220));
-                g.setStroke(new BasicStroke(2, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-                g.draw(fissure);
-            }
-            g.setColor(new Color(255, 183, 92, 100));
-            for (int x = 56; x < WORLD_WIDTH; x += 190) {
-                g.fillOval(x, 386 + (x % 3) * 9, 4, 4);
-            }
+        if (top < right && top < left) {
+            mascotTargetSide = topSide;
+            mascotTargetLift = 1;
+        } else {
+            mascotTargetSide = left < right ? -1 : 1;
+            mascotTargetLift = 0;
         }
     }
 
+    /**
+     * 기룡이가 선택한 노드와 같은 높이의 이웃 노드 사이 빈틈에 서면 어느 노드에 서 있는지 헷갈리고 이음 길도 가려서 벌점을 준다.
+     * (길이 ∪자로 꺾이는 곳의 나란한 두 노드: 창이 넓어 빈틈이 넉넉해도 기룡이가 거의 움직이지 않는 것처럼 보인다.)
+     */
+    private double betweenPenalty(Rectangle area, int selectedIndex) {
+        final double s = layout.nodeSize;
+        final Point2D.Double me = layout.nodes[selectedIndex];
+        final double cx = area.getCenterX();
+        if (Math.abs(cx - me.x) <= 0.3 * s) return 0;
+        double penalty = 0;
+        for (int j = 0; j < WorldMapLayout.NODE_COUNT; j++) {
+            if (j == selectedIndex) continue;
+            final Point2D.Double other = layout.nodes[j];
+            if (Math.abs(other.y - me.y) >= 0.6 * s || Math.abs(other.x - me.x) >= 2.6 * s) continue;
+            if ((cx - me.x) * (cx - other.x) < 0) penalty += 0.25 * s * s;
+        }
+        return penalty;
+    }
+
+    private double mascotCover(Rectangle area, int selectedIndex, boolean skipSelected) {
+        final double s = layout.nodeSize;
+        double cover = 0;
+        for (int i = 0; i < WorldMapLayout.NODE_COUNT; i++) {
+            if (skipSelected && i == selectedIndex) continue;
+            Rectangle2D node = new Rectangle2D.Double(layout.nodes[i].x - s / 2, layout.nodes[i].y - s / 2, s, s);
+            Rectangle2D overlap = node.createIntersection(area);
+            if (overlap.isEmpty()) continue;
+            cover += overlap.getWidth() * overlap.getHeight() * (i == selectedIndex ? 3 : 1);
+        }
+        return cover;
+    }
+
+    private void placeMascot() {
+        if (layout == null || mascotAt < 0) return;
+        mascot.setChapter(selectedWorld);
+        mascot.setBounds(mascotRect(mascotAt, mascotSide, mascotLift));
+    }
+
+    // ================================================================
+    //  그리기
+    // ================================================================
+    @Override
+    protected void paintComponent(Graphics graphics) {
+        super.paintComponent(graphics);
+        final int w = getWidth(), h = getHeight();
+        if (w < 8 || h < 8) return;
+        if (layout == null || layout.w != Math.max(64, w) || layout.h != Math.max(64, h)) {
+            layout = new WorldMapLayout(w, h);
+        }
+        Graphics2D g = (Graphics2D) graphics.create();
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+        g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+        CosmosArt.drawWorld(g, this, w, h, lockedWorldMask());      // 못 가는 행성은 회색 그림자 + "?"
+        paintPath(g);
+        g.dispose();
+    }
+
+    /** 아직 못 가는 행성(잠금 모드)에 마우스를 올리면 어떻게 열리는지 알려 준다. 카드 위에서는 카드 자신의 안내가 뜬다. */
+    @Override
+    public String getToolTipText(MouseEvent event) {
+        if (layout == null || !lockMode) return null;
+        for (int i = 1; i < layout.orbs.length; i++) {
+            CosmosArt.Orb orb = layout.orbs[i];
+            if (Math.hypot(event.getX() - orb.cx, event.getY() - orb.cy) <= orb.r && !isWorldUnlocked(i + 1)) {
+                return "아직 갈 수 없는 행성 · %s 월드를 먼저 클리어하세요".formatted(WORLD_NAMES[i - 1]);
+            }
+        }
+        return null;
+    }
+
+    private static double clamp(double value, double low, double high) {
+        return value < low ? low : (value > high ? high : value);
+    }
+
+    /** 길의 from~to 구간만 따로 만든 선 */
+    private Path2D.Double slice(double from, double to) {
+        Path2D.Double part = new Path2D.Double();
+        if (to <= from) return part;
+        Point2D.Double start = layout.pointAt(from);
+        part.moveTo(start.x, start.y);
+        for (double[] q : layout.polyline) {
+            if (q[2] > from && q[2] < to) part.lineTo(q[0], q[1]);
+        }
+        Point2D.Double end = layout.pointAt(to);
+        part.lineTo(end.x, end.y);
+        return part;
+    }
+
+    /**
+     * 행성 사이를 잇는 길: 넓은 반투명 띠 위에 점선을 얹는다.
+     * 클리어한 구간은 금빛, 갈 수 있는 나머지는 크림색, 잠긴 스테이지로 이어지는 구간(잠금 모드)은 흐린 회색이다.
+     */
+    private void paintPath(Graphics2D g) {
+        final double u = layout.u;
+        final float wide = (float) clamp(0.034 * u, 14, 26);
+        final float core = (float) clamp(0.0095 * u, 4, 7);
+        final double total = layout.totalLength();
+        final double[] at = layout.nodeAt;
+        // 금빛 구간: 잠금 모드에서는 처음부터 끊김 없이 클리어한 곳까지, 끄면 가장 멀리 클리어한 곳까지(예전과 같다).
+        final int firstUncleared = firstUncleared();
+        final int prefix = firstUncleared < 0 ? WorldMapLayout.NODE_COUNT - 1 : firstUncleared - 1;
+        final int doneNode = lockMode ? (demo.on ? Math.min(prefix, demo.frontier) : prefix) : furthestCleared();
+        final double doneTo = doneNode < 0 ? 0 : at[doneNode];
+
+        // 잠긴 스테이지가 차지하는 길 구간(앞뒤 이웃 노드와의 한가운데까지)을 모은다.
+        final List<double[]> dim = new ArrayList<>();
+        if (lockMode) {
+            for (int i = 0; i < WorldMapLayout.NODE_COUNT; i++) {
+                if (isStageUnlocked(i / 4 + 1, i % 4 + 1)) continue;
+                final double from = i == 0 ? 0 : (at[i - 1] + at[i]) / 2;
+                final double to = i == WorldMapLayout.NODE_COUNT - 1 ? total : (at[i] + at[i + 1]) / 2;
+                if (!dim.isEmpty() && from <= dim.get(dim.size() - 1)[1] + 1e-6) dim.get(dim.size() - 1)[1] = to;
+                else dim.add(new double[]{from, to});
+            }
+        }
+
+        g.setStroke(new BasicStroke(wide, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.setColor(new Color(236, 230, 255, 56));
+        g.draw(layout.path);
+        if (doneTo > 0) {
+            g.setStroke(new BasicStroke(wide * 0.9f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g.setColor(new Color(255, 205, 96, 64));
+            g.draw(slice(0, doneTo));
+        }
+
+        // 점선: 길이 0에 가까운 선을 둥근 끝으로 찍어 동글동글한 점이 된다. 구간이 달라도 점은 같은 간격으로 이어진다.
+        // 점마다 어두운 테두리를 한 겹 먼저 깔아, 밝은 달 위나 줄무늬 위에서도 점이 또렷이 보이게 한다.
+        final float period = core * 2.1f + 0.01f;
+        drawDots(g, 0, doneTo, core, core, period, DOT_HALO, GOLD);
+        final Color cream = new Color(255, 249, 232, 245);
+        double cursor = doneTo;
+        for (double[] range : dim) {
+            if (range[1] <= cursor) continue;
+            final double from = Math.max(cursor, range[0]);
+            drawDots(g, cursor, from, core, core, period, DOT_HALO, cream);             // 잠긴 곳 앞까지는 크림색
+            drawDots(g, from, range[1], core, core * 0.85f, period, LOCKED_DOT_HALO, LOCKED_DOT);
+            cursor = range[1];
+        }
+        drawDots(g, cursor, total, core, core, period, DOT_HALO, cream);
+    }
+
+    /** 길의 from~to 구간에 점선을 찍는다: 점마다 haloColor 테두리를 먼저 깔고 dotColor 점을 얹는다. 점 간격은 core 기준이다. */
+    private void drawDots(Graphics2D g, double from, double to, float core, float dotWidth, float period, Color haloColor, Color dotColor) {
+        if (to - from < 0.5) return;
+        final Path2D.Double part = slice(from, to);
+        final float phase = (float) (from % period);
+        g.setColor(haloColor);
+        g.setStroke(dots(dotWidth + 3.6f, core, phase));
+        g.draw(part);
+        g.setColor(dotColor);
+        g.setStroke(dots(dotWidth, core, phase));
+        g.draw(part);
+    }
+
+    /** 점선 한 가지: 굵기 width의 동글동글한 점을 core 기준 간격으로 찍는다(phase = 시작 위치 어긋남). */
+    private static BasicStroke dots(float width, float core, float phase) {
+        return new BasicStroke(width, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND, 10f, new float[]{0.01f, core * 2.1f}, phase);
+    }
+
+    // ================================================================
+    //  스테이지 노드
+    // ================================================================
     private final class StageNode extends JButton {
-        private final int number;
+        private static final long serialVersionUID = 1L;
+        /**
+         * 노드를 그리는 기준 도화지 안의 위치(88x88 기준 단위)와 도화지 한 변(SIDE).
+         * 별 배지, 떠오름, 선택 고리의 번지는 빛이 잘리지 않게 여백을 둔다.
+         */
+        private static final int PAD_X = 12, PAD_Y = 14, SIDE = 112;
+        /** 카드 안 그림이 놓이는 칸의 한 변(기준 단위; 카드 윗면은 74). 그림은 이 칸의 70%쯤을 채운다. */
+        private static final double ICON = 56;
+        private final int world, stage;
+        private double unit = 1;
+        private float hoverAmount;
+        private Timer hoverTimer;
+        /** 잠긴 카드를 눌렀을 때 흔들리는 진행도(0~1, 1이면 멈춤) */
+        private double shakeProgress = 1;
+        private Timer shakeTimer;
 
-        StageNode(int number) {
-            this.number = number;
-            setToolTipText(TITLES[number - 1] + " · " + SUBTITLES[number - 1]);
+        StageNode(int world, int stage) {
+            this.world = world;
+            this.stage = stage;
+            setToolTipText("%s %d단계 · %s · %s".formatted(WORLD_NAMES[world - 1], stage, TITLES[stage - 1], SUBTITLES[stage - 1]));
+            setOpaque(false);
             setContentAreaFilled(false);
             setBorderPainted(false);
             setFocusPainted(false);
-            setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
+            setFocusable(false);                      // 클릭해도 키보드 이동이 끊기지 않게 지도 쪽이 포커스를 유지한다.
+            setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            addActionListener(event -> {
+                if (!isStageUnlocked(world, stage)) {
+                    if (unlockByMoving(WorldMapLayout.nodeIndex(world, stage))) {
+                        select(world, stage);         // 데모: 바로 다음 스테이지는 이동만 한다(열리고 기룡이가 걸어간다).
+                        return;
+                    }
+                    shake();
+                          // 잠긴 카드는 열리지 않고 흔들려서 못 간다고 알려 준다.
+                    return;
+                }
+                select(world, stage);
+                openStage.accept(world, stage);
+            });
             addMouseListener(new MouseAdapter() {
                 @Override public void mouseEntered(MouseEvent event) { animateHover(true); }
                 @Override public void mouseExited(MouseEvent event) { animateHover(false); }
             });
         }
 
-        private float hoverAmount;
-        private Timer hoverTimer;
+        /** 잠긴 카드는 무엇을 먼저 해야 열리는지(지금 갈 수 있는 맨 끝 스테이지)를 알려 준다. */
+        @Override
+        public String getToolTipText() {
+            if (isStageUnlocked(world, stage)) return super.getToolTipText();
+            if (demo.on) return "잠김 · 앞 단계부터 한 칸씩 이동하면 열려요";
+            return "잠김 · %s %d단계를 먼저 클리어하세요".formatted(WORLD_NAMES[progressFrontier / 4], progressFrontier % 4 + 1);
+        }
+
+        /** 좌우로 짧게 흔들린다(0.34초). */
+        void shake() {
+            if (shakeTimer != null) shakeTimer.stop();
+            final long startedAt = System.currentTimeMillis();
+            shakeProgress = 0;
+            shakeTimer = new Timer(16, event -> {
+                shakeProgress = Math.min(1d, (System.currentTimeMillis() - startedAt) / 340d);
+                repaint();
+                if (shakeProgress >= 1d) shakeTimer.stop();
+            });
+            shakeTimer.start();
+        }
+
+        /** 노드 한 변이 layout.nodeSize가 되도록(74 단위) 크기를 맞추고 중심을 길 위 노드 위치에 둔다. */
+        void place(WorldMapLayout map) {
+            unit = map.nodeSize / 74.0;
+            Point2D.Double center = map.nodes[WorldMapLayout.nodeIndex(world, stage)];
+            int side = (int) Math.ceil(SIDE * unit);
+            setBounds((int) Math.round(center.x - (PAD_X + 44) * unit), (int) Math.round(center.y - (PAD_Y + 40) * unit), side, side);
+        }
+
+        /** 둥근 사각 노드 부분에서만 클릭을 받는다(여백은 아래 그림을 가리지 않게 통과). */
+        @Override
+        public boolean contains(int x, int y) {
+            double ux = x / unit - PAD_X, uy = y / unit - PAD_Y;
+            return ux >= 7 && ux <= 81 && uy >= 3 && uy <= 83;
+        }
 
         private void animateHover(boolean hovering) {
             if (hoverTimer != null) hoverTimer.stop();
-            float start = hoverAmount;
-            float end = hovering ? 1f : 0f;
-            long startedAt = System.currentTimeMillis();
+            final float start = hoverAmount, end = hovering ? 1f : 0f;
+            final long startedAt = System.currentTimeMillis();
             hoverTimer = new Timer(16, event -> {
                 double progress = Math.min(1d, (System.currentTimeMillis() - startedAt) / 150d);
                 double eased = 1 - Math.pow(1 - progress, 3);
@@ -991,84 +707,92 @@ final class JourneyMapPanel extends JPanel {
             hoverTimer.start();
         }
 
+        /**
+         * 카드 가운데에 게임 유형을 나타내는 단순한 흰색 그림을 그린다(1 카드 두 장·2 벌레·3 바구니·4 왕관).
+         * 카드 그늘 색의 그림자를 살짝 깔아 떠 보이게 한다.
+         */
+        private void paintIcon(Graphics2D g, Color shade) {
+            final Color drop = new Color(shade.getRed(), shade.getGreen(), shade.getBlue(), 150);
+            StageIcons.draw(g, stage, 44 - ICON / 2.0, 40 - ICON / 2.0 - 1, ICON, Color.WHITE, drop, 2.5);
+        }
+
+        /** 카드 오른쪽 위에 얻은 별 개수(1~3)를 보여 주는 금빛 알약. 행성 위에서도 읽히도록 흰 테두리를 두르고 별을 크게 그린다. */
+        private void paintStars(Graphics2D g, int count) {
+            final String text = "★".repeat(count);
+            final Font font = Theme.font("★", Font.BOLD, 12);
+            final FontMetrics metrics = g.getFontMetrics(font);
+            final int width = Math.max(26, metrics.stringWidth(text) + 10), height = 20, x = 90 - width, y = -5;
+            g.setColor(Color.WHITE);
+            g.fillRoundRect(x - 2, y - 2, width + 4, height + 4, 15, 15);
+            g.setColor(new Color(255, 205, 80));
+            g.fillRoundRect(x, y, width, height, 12, 12);
+            g.setColor(new Color(122, 74, 10));
+            g.setFont(font);
+            g.drawString(text, x + (width - metrics.stringWidth(text)) / 2, y + (height + metrics.getAscent() - metrics.getDescent()) / 2);
+        }
+
+        /** 선택한 노드를 감싸는 분홍 고리: 번지는 빛 두 겹 + 흰 가는 선 + 분홍 굵은 선. */
+        private void paintSelection(Graphics2D g) {
+            g.setColor(SELECT_GLOW_OUTER);
+            g.fillRoundRect(-8, -8, 104, 104, 46, 46);
+            g.setColor(SELECT_GLOW_INNER);
+            g.fillRoundRect(-4, -4, 96, 96, 40, 40);
+            g.setStroke(new BasicStroke(2f));
+            g.setColor(SELECT_EDGE);
+            g.drawRoundRect(-3, -3, 94, 94, 40, 40);
+            g.setStroke(new BasicStroke(4.5f));
+            g.setColor(SELECT);
+            g.drawRoundRect(0, 0, 88, 88, 35, 35);
+        }
+
         @Override
         protected void paintComponent(Graphics graphics) {
             Graphics2D g = (Graphics2D) graphics.create();
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            g.translate(0, -5 * hoverAmount);
-            int stars = number == 1 ? service.stars(missionForStage(1))
-                    : number == 3 ? service.stars(missionForStage(3)) : 0;
-            boolean locked = !isStageUnlocked(selectedWorld, number);
-            boolean demo = number == 3;
-            boolean selected = number == selectedStage;
-            Color face = locked ? new Color(218, 224, 234) : stars > 0 ? new Color(66, 190, 131)
-                    : demo ? new Color(48, 180, 217) : new Color(112, 86, 217);
-            Color shade = locked ? new Color(183, 191, 204) : stars > 0 ? new Color(37, 136, 91)
-                    : demo ? new Color(22, 130, 167) : new Color(79, 64, 167);
-            if (selected) {
-                g.setColor(new Color(255, 211, 107, 110));
-                g.fillRoundRect(1, 1, 86, 86, 33, 33);
-            }
+            g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            // 88x88 기준 단위로 그린 뒤 실제 크기에 맞게 배율을 곱한다.
+            g.scale(unit, unit);
+            final double shakeX = shakeProgress >= 1 ? 0 : Math.sin(shakeProgress * Math.PI * 6) * 5 * (1 - shakeProgress);
+            g.translate(PAD_X + shakeX, PAD_Y - 5 * hoverAmount);
+            final boolean locked = !isStageUnlocked(world, stage);
+            final int stars = locked ? 0 : stageStars(world, stage);
+            final boolean selected = world == selectedWorld && stage == selectedStage;
+            final Color[] box = BOX[world - 1];
+            final Color face = locked ? LOCKED_FACE : box[0];
+            final Color shade = locked ? LOCKED_SHADE : box[1];
+            if (selected) paintSelection(g);
             g.setColor(shade);
             g.fillRoundRect(7, 9, 74, 74, 28, 28);
             g.setColor(face);
             g.fillRoundRect(7, 3, 74, 74, 28, 28);
-            g.setColor(Color.WHITE);
+            g.setColor(locked ? LOCKED_EDGE : Color.WHITE);
             g.setStroke(new BasicStroke(5));
             g.drawRoundRect(8, 4, 72, 72, 27, 27);
             if (locked) {
-                g.setColor(new Color(153, 163, 178));
-                g.setStroke(new BasicStroke(5));
-                g.drawRoundRect(33, 31, 23, 19, 7, 7);
-                g.drawArc(37, 20, 16, 23, 0, 180);
+                // 자물쇠: 윗부분 고리(활 모양)와 채운 몸통
+                g.setColor(LOCKED_LOCK);
+                g.setStroke(new BasicStroke(5.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                g.drawArc(35, 18, 18, 26, 0, 180);
+                g.setStroke(new BasicStroke(1f));
+                g.fillRoundRect(30, 36, 28, 22, 8, 8);
             } else {
-                g.setFont(new Font("Malgun Gothic", Font.BOLD, 29));
-                String icon = ICONS[number - 1];
-                int width = g.getFontMetrics().stringWidth(icon);
-                g.drawString(icon, 44 - width / 2, 52);
+                paintIcon(g, shade);
             }
-            if (stars > 0) {
-                g.setColor(new Color(255, 211, 107));
-                g.fillRoundRect(56, -1, 36, 20, 11, 11);
-                g.setColor(new Color(127, 82, 20));
-                g.setFont(new Font("Malgun Gothic", Font.BOLD, 10));
-                g.drawString("★".repeat(Math.min(stars, 3)), 61, 13);
-            }
+            if (stars > 0) paintStars(g, Math.min(stars, 3));
             g.dispose();
         }
     }
 
-    private static Color withAlpha(Color color, int alpha) {
-        if (color == null) return null;
-        return new Color(color.getRed(), color.getGreen(), color.getBlue(), alpha);
-    }
-
-    private static Color blend(Color first, Color second, float amount) {
-        float ratio = Math.max(0f, Math.min(1f, amount));
-        return new Color(
-                Math.round(first.getRed() + (second.getRed() - first.getRed()) * ratio),
-                Math.round(first.getGreen() + (second.getGreen() - first.getGreen()) * ratio),
-                Math.round(first.getBlue() + (second.getBlue() - first.getBlue()) * ratio));
-    }
-
-    private enum PlanetKind { EARTH, MOON, SATURN, SUN }
-
-    private record PlanetTheme(
-            String name,
-            PlanetKind kind,
-            Color skyTop,
-            Color skyBottom,
-            Color mountain,
-            Color groundTop,
-            Color groundBottom,
-            Color river,
-            Color path,
-            Color orb) { }
-
+    // ================================================================
+    //  기룡이
+    // ================================================================
     private static final class MascotMarker extends JPanel {
+        private static final long serialVersionUID = 1L;
         private int chapter = 1;
 
-        MascotMarker() { setOpaque(false); }
+        MascotMarker() {
+            setOpaque(false);
+        }
 
         void setChapter(int chapter) {
             if (this.chapter != chapter) {
@@ -1077,13 +801,62 @@ final class JourneyMapPanel extends JPanel {
             }
         }
 
+        /** 기룡이는 그림일 뿐이라 클릭은 아래의 스테이지 노드로 통과시킨다. */
+        @Override
+        public boolean contains(int x, int y) {
+            return false;
+        }
+
+        private transient BufferedImage scaled;
+        private int scaledChapter, scaledWidth, scaledHeight;
+
         @Override
         protected void paintComponent(Graphics graphics) {
             Graphics2D g = (Graphics2D) graphics.create();
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-            Theme.drawCharacter(g, chapter, 0, 0, getWidth(), getHeight());
+            BufferedImage source = Theme.characterImage(chapter);
+            if (source == null) {
+                Theme.drawCharacter(g, chapter, 0, 0, getWidth(), getHeight());
+                g.dispose();
+                return;
+            }
+            // 원본(수백~천 픽셀)을 작게 한 번에 줄이면 가장자리가 지글거리므로, 화면 해상도에 맞춰 절반씩 줄여 한 번만 만들어 둔다.
+            final double device = Math.max(1.0, Math.abs(g.getTransform().getScaleX()));
+            final double fit = Math.min(getWidth() * device / source.getWidth(), getHeight() * device / source.getHeight());
+            final int width = Math.max(1, (int) Math.round(source.getWidth() * fit));
+            final int height = Math.max(1, (int) Math.round(source.getHeight() * fit));
+            if (scaled == null || scaledChapter != chapter || scaledWidth != width || scaledHeight != height) {
+                scaled = smoothScale(source, width, height);
+                scaledChapter = chapter;
+                scaledWidth = width;
+                scaledHeight = height;
+            }
+            g.translate((getWidth() - width / device) / 2, (getHeight() - height / device) / 2);
+            g.scale(1 / device, 1 / device);
+            g.drawImage(scaled, 0, 0, null);
             g.dispose();
+        }
+
+        private static BufferedImage smoothScale(BufferedImage source, int width, int height) {
+            BufferedImage current = source;
+            int w = source.getWidth(), h = source.getHeight();
+            while (w / 2 >= width && h / 2 >= height) {
+                w /= 2;
+                h /= 2;
+                BufferedImage half = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+                Graphics2D g = half.createGraphics();
+                g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+                g.drawImage(current, 0, 0, w, h, null);
+                g.dispose();
+                current = half;
+            }
+            BufferedImage out = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
+            Graphics2D g = out.createGraphics();
+            g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+            g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+            g.drawImage(current, 0, 0, width, height, null);
+            g.dispose();
+            return out;
         }
     }
 }
