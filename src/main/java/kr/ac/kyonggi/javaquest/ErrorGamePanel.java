@@ -38,10 +38,11 @@ import teamapi.v1.QuestionType;
  */
 final class ErrorGamePanel extends GamePanelBase {
     private final String world;
-    private final JLabel progress = Theme.label("", 22, skin.accentText());
+    private final JLabel progress = Theme.label("", 24, skin.accentText());
     private final JTextArea prompt = new JTextArea(2, 20);
     private final JTextArea code = codeArea("", false);
     private final JTextArea answer = codeArea("", true);
+    private final JScrollPane codeScroll = framed(code, 100);
     private final JTextArea feedback = new JTextArea(4, 22);
     private final CardLayout answerLayout = new CardLayout();
     private final JPanel answers = new JPanel(answerLayout);
@@ -62,7 +63,7 @@ final class ErrorGamePanel extends GamePanelBase {
 
         // 머리글: 월드맵으로 돌아가기 + 월드 이름. 다른 게임처럼 화면 배경 위에 그대로 놓는다.
         JButton back = skin.ghostButton("← 월드맵");
-        back.setFont(back.getFont().deriveFont(Font.BOLD, 17f));
+        back.setMinimumSize(new Dimension(0, 48));
         back.addActionListener(event -> frame.showMap());
         JLabel heading = Theme.title("WORLD %02d · %s / 오류 수정".formatted(mission.chapterNumber(), world));
         heading.setForeground(skin.ink());
@@ -74,17 +75,16 @@ final class ErrorGamePanel extends GamePanelBase {
         header.setMaximumSize(new Dimension(Integer.MAX_VALUE, header.getPreferredSize().height));
         add(header);
 
-        progress.setFont(progress.getFont().deriveFont(Font.BOLD, 22f));
         for (JTextArea area : new JTextArea[]{prompt, code, answer, feedback}) {
-            area.setFont(area.getFont().deriveFont(area == feedback ? 18f : 21f));
+            area.setFont(area.getFont().deriveFont(area == feedback ? 20f : 24f));
             // 문제 문장과 해설은 위 제목 글씨와 왼쪽 선을 맞추고, 코드 상자는 안쪽 여백을 둔다.
             area.setMargin(area == prompt || area == feedback ? new Insets(6, 0, 6, 0) : new Insets(6, 8, 6, 8));
         }
-        accentButton(back, 17f);
-        accentButton(next, 20f);
-        accentButton(submit, 20f);
-        accentButton(yes, 38f);
-        accentButton(no, 38f);
+        accentButton(back, 19f);
+        accentButton(next, 22f);
+        accentButton(submit, 22f);
+        accentButton(yes, 46f);
+        accentButton(no, 46f);
 
         // 왼쪽 큰 카드: 진행 · 문제 · 코드 · 답 선택.
         JPanel card = panelCard();
@@ -93,17 +93,20 @@ final class ErrorGamePanel extends GamePanelBase {
         top.setOpaque(false);
         top.add(progress, BorderLayout.NORTH);
         configureText(prompt);
-        top.add(prompt, BorderLayout.CENTER);
+        JScrollPane promptScroll = new JScrollPane(prompt);
+        promptScroll.setOpaque(false);
+        promptScroll.getViewport().setOpaque(false);
+        promptScroll.setBorder(BorderFactory.createEmptyBorder());
+        top.add(promptScroll, BorderLayout.CENTER);
         card.add(top, BorderLayout.NORTH);
-        code.setRows(4);
-        card.add(framed(code, 120), BorderLayout.CENTER);
+        card.add(codeScroll, BorderLayout.CENTER);
 
         JPanel controls = new JPanel(new BorderLayout(0, 10));
         controls.setOpaque(false);
         JPanel choices = new JPanel(new GridLayout(1, 2, 16, 0));
         choices.setOpaque(false);
         for (JButton button : new JButton[]{yes, no})
-            button.setPreferredSize(new Dimension(140, 76));
+            button.setPreferredSize(new Dimension(140, 96));
         yes.getAccessibleContext().setAccessibleName("O · 맞다");
         no.getAccessibleContext().setAccessibleName("X · 아니다");
         choices.add(yes);
@@ -117,7 +120,7 @@ final class ErrorGamePanel extends GamePanelBase {
         answers.add(input, "text");
         answers.setOpaque(false);
         controls.add(answers, BorderLayout.NORTH);
-        controls.add(Theme.label("O / X 선택   ·   Enter 제출 / 다음   ·   Shift+Enter 줄바꿈", 15, skin.muted()),
+        controls.add(Theme.label("O / X 선택   ·   Enter 제출 / 다음   ·   Shift+Enter 줄바꿈", 17, skin.muted()),
                 BorderLayout.SOUTH);
         card.add(controls, BorderLayout.SOUTH);
 
@@ -160,7 +163,11 @@ final class ErrorGamePanel extends GamePanelBase {
         JPanel layout = new JPanel(new BorderLayout(14, 0));
         layout.setOpaque(false);
         layout.setBorder(BorderFactory.createEmptyBorder(18, 0, 0, 0));
-        layout.add(card, BorderLayout.CENTER);
+        JPanel questionColumn = new JPanel(new BorderLayout());
+        questionColumn.setOpaque(false);
+        // 창이 커져도 코드와 답안은 머리글 바로 아래에 붙여 둔다.
+        questionColumn.add(card, BorderLayout.NORTH);
+        layout.add(questionColumn, BorderLayout.CENTER);
         layout.add(companion, BorderLayout.EAST);
         add(layout);
         brightText(back, yes, no, submit, next);
@@ -331,8 +338,13 @@ final class ErrorGamePanel extends GamePanelBase {
             case FILL_BLANK -> "빈칸  |  ";
             default -> "코드 수정  |  ";
         } + value.prompt());
+        prompt.setCaretPosition(0);
         code.setText(value.code());
         code.setCaretPosition(0);
+        int rows = Math.max(2, Math.min(5, code.getLineCount()));
+        int lineHeight = code.getFontMetrics(code.getFont()).getHeight();
+        Insets padding = code.getInsets();
+        codeScroll.setPreferredSize(new Dimension(100, rows * lineHeight + padding.top + padding.bottom + 2));
         answer.setText("");
         showResult("해설", skin.accentText(), "답을 제출하면 해설이 표시됩니다.");
         answerLayout.show(answers, value.type() == QuestionType.OX ? "ox" : "text");
