@@ -35,24 +35,26 @@ import javax.swing.plaf.basic.BasicButtonUI;
 
 /** 기룡이가 변해 가는 모습을 모아 보는 화면. */
 final class CharacterGrowthPanel extends JPanel {
-    private static final int FORM_COUNT = 4;
+    private static final int FORM_COUNT = 5;
     private static final int STAGES_PER_WORLD = 4;
     private static final String[] FORM_NAMES = {
-        "처음 만난 기룡이", "새로운 모습의 기룡이", "사람에 가까워진 기룡이", "사람이 된 기룡이"
+        "처음 만난 기룡이", "새로운 모습의 기룡이", "사람에 가까워진 기룡이",
+        "거의 사람이 된 기룡이", "사람이 된 기룡이"
     };
     private static final String[] MILESTONE_NAMES = {
-        "첫 만남", "변화의 시작", "사람에 가까워짐", "사람이 되었어요"
+        "지구", "달 도착", "토성 도착", "태양 도착", "태양 완주"
     };
-    private static final String[] FORM_LABELS = {"첫 만남", "성장 1", "성장 2", "완성"};
+    private static final String[] FORM_LABELS = {"지구", "달 도착", "토성 도착", "태양 도착", "완주"};
     private static final String[] FORM_DESCRIPTIONS = {
         "처음 만난 기룡이와 여정을 시작해요.",
-        "새로운 모습을 얻은 기룡이예요. 조금씩 달라지고 있어요.",
-        "사람의 모습이 한층 익숙해진 기룡이예요.",
-        "마지막 변화를 마치고 사람이 된 기룡이예요."
+        "지구를 떠나 달에 도착해 기룡이가 조금 성장했어요.",
+        "달을 지나 토성에 도착한 기룡이예요. 사람 모습에 더 가까워졌어요.",
+        "토성 너머 태양에 도착했어요. 거의 사람이 된 모습이에요.",
+        "태양의 마지막 스테이지를 마치고 마침내 사람이 되었어요."
     };
     private static final Color[] ACCENTS = {
         new Color(117, 176, 255), new Color(144, 170, 255),
-        new Color(184, 150, 255), new Color(126, 226, 190)
+        new Color(184, 150, 255), new Color(255, 173, 116), new Color(126, 226, 190)
     };
     private static final Color WHITE = new Color(246, 248, 255);
     private static final Color MUTED = new Color(185, 198, 225);
@@ -113,7 +115,7 @@ final class CharacterGrowthPanel extends JPanel {
         eyebrow.setFont(eyebrow.getFont().deriveFont(Font.BOLD, 11f));
         JLabel title = Theme.title("기룡이의 새로운 모습");
         title.setForeground(Color.WHITE);
-        JLabel subtitle = Theme.label("여정을 함께하며 기룡이가 조금씩 사람에 가까워져요.", 14, new Color(214, 224, 246));
+        JLabel subtitle = Theme.label("월드를 하나씩 완주하며 기룡이의 변화를 모아 보세요.", 14, new Color(214, 224, 246));
         words.add(eyebrow);
         words.add(Box.createVerticalStrut(3));
         words.add(title);
@@ -289,7 +291,7 @@ final class CharacterGrowthPanel extends JPanel {
             nextArt.setForm(FORM_COUNT - 1, ACCENTS[FORM_COUNT - 1], false);
             nextTitle.setText("모든 모습 수집 완료!");
             nextRequirement.setText("모든 성장 모습을 모았어요.");
-            nextWorldProgress.setText("네 가지 모습을 모두 수집했어요.");
+            nextWorldProgress.setText("다섯 가지 모습을 모두 수집했어요.");
             worldProgress.setMaximum(1);
             worldProgress.setValue(1);
         }
@@ -302,8 +304,9 @@ final class CharacterGrowthPanel extends JPanel {
 
     private int unlockedFormCount() {
         if (demo.on) {
+            if (demo.frontier >= WorldMapLayout.NODE_COUNT - 1) return FORM_COUNT;
             int reachedWorld = demo.frontier / STAGES_PER_WORLD + 1;
-            return Math.max(1, Math.min(FORM_COUNT, reachedWorld));
+            return Math.max(1, Math.min(FORM_COUNT - 1, reachedWorld));
         }
 
         int count = 1; // 시작 모습은 처음부터 볼 수 있다.
@@ -316,9 +319,11 @@ final class CharacterGrowthPanel extends JPanel {
 
     private static BufferedImage[] loadForms() {
         return new BufferedImage[] {
-            Theme.characterImage(1), Theme.characterImage(2), Theme.characterImage(4), loadHumanForm()
+            Theme.characterImage(1), Theme.characterImage(2), Theme.characterImage(3),
+            Theme.characterImage(4), loadHumanForm()
         };
     }
+
     private static BufferedImage loadHumanForm() {
         try (InputStream resource = CharacterGrowthPanel.class.getResourceAsStream("/ending/giryong-human.png")) {
             if (resource != null) return ImageIO.read(resource);
