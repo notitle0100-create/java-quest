@@ -18,11 +18,18 @@ public final class LearningService {
     private final List<Chapter> chapters;
     private final UserProgress progress = new UserProgress();
     private final List<GameRecord> records = new ArrayList<>();
-    private final Path progressFile = Path.of(System.getProperty("user.home"), ".javaquest", "progress.properties");
+    private final Path progressFile;
 
     public LearningService(User user, List<Chapter> chapters) {
         this.user = user;
         this.chapters = List.copyOf(chapters);
+        this.progressFile = Path.of("data", "progress-" + safeName(user.nickname()) + ".txt");
+    }
+
+    /** 닉네임을 파일명으로 안전하게 바꾼다. */
+    private static String safeName(String nickname) {
+        String cleaned = nickname.replaceAll("[^a-zA-Z0-9가-힣_-]", "_");
+        return cleaned.isBlank() ? "user" : cleaned;
     }
 
     public User user() {

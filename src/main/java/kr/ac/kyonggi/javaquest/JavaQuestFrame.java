@@ -30,7 +30,8 @@ import javax.swing.plaf.basic.BasicButtonUI;
 public final class JavaQuestFrame extends JFrame {
     private enum Nav { HOME, MAP, COLLECTION, CHARACTER }
 
-    private final LearningService service;
+    private LearningService service;
+    private final AuthService auth;
     private final JPanel shell = new JPanel(new BorderLayout());
     private final JPanel topBar = new JPanel(new BorderLayout());
     private final JPanel pageHost = new JPanel(new BorderLayout());
@@ -43,21 +44,44 @@ public final class JavaQuestFrame extends JFrame {
     private Timer damageFlashTimer;
     private MatchingGameService matchingGames;
 
-    public JavaQuestFrame(LearningService service) {
+    public JavaQuestFrame(AuthService auth) {
         super("JAVA QUEST — 기룡이의 자바 월드");
-        this.service = service;
+        this.auth = auth;
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setMinimumSize(new Dimension(980, 680));
         setSize(1280, 800);
         setLocationByPlatform(true);
 
         shell.setBackground(Theme.BACKGROUND);
-        shell.add(buildTopBar(), BorderLayout.NORTH);
+        shell.add(topBar, BorderLayout.NORTH);
         pageHost.setBackground(Theme.BACKGROUND);
         shell.add(pageHost, BorderLayout.CENTER);
-        shell.add(buildBottomNav(), BorderLayout.SOUTH);
+        shell.add(bottomNav, BorderLayout.SOUTH);
         setContentPane(shell);
+        showLogin();
+    }
+
+    /** 시작 화면: 로그인/회원가입. 상·하단 메뉴는 숨긴다. */
+    void showLogin() {
+        setChromeVisible(false);
+        displayPanel(new LoginPanel(this, auth), false);
+    }
+
+    /** 로그인 성공 → 해당 유저의 학습 서비스를 만들고 홈으로 진입한다. */
+    void onLogin(User user) {
+        service = LearningData.createService(user);
+        topBar.removeAll();   // 재로그인 시 중복 추가 방지
+        bottomNav.removeAll();
+        buildTopBar();
+        buildBottomNav();
         showHome();
+    }
+
+    /** 로그아웃 → 시작(로그인) 화면으로 돌아간다. */
+    void logout() {
+        leaveGame();
+        service = null;
+        showLogin();
     }
 
     private JPanel buildTopBar() {
@@ -118,6 +142,10 @@ public final class JavaQuestFrame extends JFrame {
         profile.setFocusPainted(false);
         profile.setPreferredSize(new Dimension(40, 40));
         status.add(profile);
+        JButton logout = Theme.ghostButton("로그아웃");
+        logout.setFont(Theme.font("로그아웃", Font.BOLD, 12));
+        logout.addActionListener(event -> logout());
+        status.add(logout);
         topBar.add(status, BorderLayout.EAST);
         refreshPointValue();
         return topBar;

@@ -32,3 +32,5 @@ out/
 temp_code/
 data/game-results.txt
 data/errorgame/results-local.txt
+data/users.txt
+data/progress-*.txt

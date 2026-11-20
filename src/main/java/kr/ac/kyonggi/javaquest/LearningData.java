@@ -10,8 +10,13 @@ public final class LearningData {
     }
 
     public static LearningService createDemoService() {
+        return createService(new User("Java 탐험가", 7));
+    }
+
+    /** 로그인한 유저의 학습 서비스. 진행도는 유저별 파일에서 불러온다. */
+    public static LearningService createService(User user) {
         LearningService service = new LearningService(
-                new User("Java 탐험가", 7),
+                user,
                 List.of(
                         chapter(1, "변수와 자료형", "값을 저장하는 변수와 자료형을 익혀요.",
                                 pairs(

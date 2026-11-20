@@ -11,7 +11,7 @@ public final class JavaQuestApp {
     public static void main(String[] args) {
         SwingUtilities.invokeLater(() -> {
             applyLookAndFeel();
-            JavaQuestFrame frame = new JavaQuestFrame(LearningData.createDemoService());
+            JavaQuestFrame frame = new JavaQuestFrame(new AuthService());
             frame.setVisible(true);
         });
     }
