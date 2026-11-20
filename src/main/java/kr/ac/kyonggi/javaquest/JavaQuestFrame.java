@@ -342,7 +342,7 @@ public final class JavaQuestFrame extends JFrame {
         setChromeVisible(true);
         topBar.setVisible(false);
         refreshNav();
-        displayPanel(new CharacterGrowthPanel(service), false);
+        displayPanel(new CharacterGrowthPanel(service, demo), false);
     }
 
     void showChapter(int chapterNumber) {

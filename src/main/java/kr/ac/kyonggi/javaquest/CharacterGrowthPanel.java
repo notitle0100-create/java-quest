@@ -36,6 +36,7 @@ import javax.swing.plaf.basic.BasicButtonUI;
 /** 기룡이가 변해 가는 모습을 모아 보는 화면. */
 final class CharacterGrowthPanel extends JPanel {
     private static final int FORM_COUNT = 4;
+    private static final int STAGES_PER_WORLD = 4;
     private static final String[] FORM_NAMES = {
         "처음 만난 기룡이", "새로운 모습의 기룡이", "사람에 가까워진 기룡이", "사람이 된 기룡이"
     };
@@ -58,6 +59,7 @@ final class CharacterGrowthPanel extends JPanel {
     private static final BufferedImage[] FORMS = loadForms();
 
     private final LearningService service;
+    private final JourneyMapPanel.DemoState demo;
     private final BufferedImage background = Images.load("space-background.png");
     private final CharacterArt currentArt = new CharacterArt();
     private final CharacterArt nextArt = new CharacterArt();
@@ -75,8 +77,9 @@ final class CharacterGrowthPanel extends JPanel {
     private int unlockedForms;
     private int selectedForm;
 
-    CharacterGrowthPanel(LearningService service) {
+    CharacterGrowthPanel(LearningService service, JourneyMapPanel.DemoState demo) {
         this.service = service;
+        this.demo = demo;
         unlockedForms = unlockedFormCount();
         selectedForm = unlockedForms - 1;
 
@@ -273,7 +276,9 @@ final class CharacterGrowthPanel extends JPanel {
         if (unlockedForms < FORM_COUNT) {
             int worldNumber = unlockedForms;
             Chapter chapter = service.chapters().get(worldNumber - 1);
-            int completed = service.completedCount(chapter);
+            int completed = demo.on
+                    ? Math.max(0, Math.min(chapter.missions().size(), demo.frontier - (worldNumber - 1) * STAGES_PER_WORLD))
+                    : service.completedCount(chapter);
             nextArt.setForm(unlockedForms, ACCENTS[unlockedForms], true);
             nextTitle.setText(FORM_NAMES[unlockedForms]);
             nextRequirement.setText("다음 여정 완료 보상");
@@ -296,6 +301,11 @@ final class CharacterGrowthPanel extends JPanel {
     }
 
     private int unlockedFormCount() {
+        if (demo.on) {
+            int reachedWorld = demo.frontier / STAGES_PER_WORLD + 1;
+            return Math.max(1, Math.min(FORM_COUNT, reachedWorld));
+        }
+
         int count = 1; // 시작 모습은 처음부터 볼 수 있다.
         for (Chapter chapter : service.chapters()) {
             if (!service.isChapterComplete(chapter)) break;
