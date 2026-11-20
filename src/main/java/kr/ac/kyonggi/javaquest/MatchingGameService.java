@@ -8,7 +8,7 @@ import teamapi.v1.GameService;
  *
  * <p>카드 게임 규칙:
  * <ul>
- *   <li>문항 1개 = 찾아야 할 짝 1개. 쉬움 2쌍(2×2), 도전 8쌍(4×4).</li>
+ *   <li>문항 1개 = 찾아야 할 짝 1개. 쉬움 2쌍(2×2), 도전 4쌍(2×4).</li>
  *   <li>Question.choices()는 판 위의 모든 카드(고정 순서). id가 "code-"로 시작하면 코드 카드, "concept-"면 뜻 카드.</li>
  *   <li>submitAnswer의 userInput은 "카드ID,카드ID" (뒤집은 두 장).</li>
  *   <li>틀린 짝은 false를 반환하고 상태는 PLAYING 그대로 (기억력 게임의 다회 재시도).

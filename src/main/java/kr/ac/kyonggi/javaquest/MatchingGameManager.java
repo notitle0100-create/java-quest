@@ -29,7 +29,7 @@ import teamapi.v1.UserService;
  */
 public final class MatchingGameManager implements MatchingGameService {
     private static final int EASY_PAIRS = 2;
-    private static final int CHALLENGE_PAIRS = 8;
+    private static final int CHALLENGE_PAIRS = 4;
     private static final int PAIR_POINTS = 10;
     private static final int MISS_PENALTY = 2;
     private static final int MIN_PAIR_POINTS = 2;
