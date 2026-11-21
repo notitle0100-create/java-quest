@@ -156,9 +156,9 @@ public class HandCodingGameService implements GameService {
 
         boolean isCorrect = executeAndVerify(gameId, currentQuestion, userCode, userInput);
 
-        // 매번 제출할 때마다 게이지 업데이트
+        // 대결: 정답이면 내 HP +20(태닝 -20), 오답이면 내 HP -10(태닝 +10)
         if (isCorrect) {
-            session.gauge = Math.min(100, session.gauge + 10);
+            session.gauge = Math.min(100, session.gauge + 20);
             session.correctCount++;
         } else {
             session.gauge = Math.max(0, session.gauge - 10);
