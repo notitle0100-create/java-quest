@@ -13,7 +13,10 @@ final class HomePanel extends JPanel {
     private static final Color NAVY = new Color(232, 238, 255);
     private static final Color MUTED = new Color(178, 190, 220);
     private static final Color GREEN = new Color(124, 228, 184);
+    private static final Color PURPLE = new Color(122, 90, 246);
+    private static final Color BLUE = new Color(60, 136, 250);
     private static final int TOTAL_STAGES = 16;
+    private static final int GLOW = 12;   // 시작 버튼 빛 번짐 여백
 
     private final JavaQuestFrame frame;
     private final LearningService service;
@@ -29,15 +32,15 @@ final class HomePanel extends JPanel {
         setOpaque(false);
         setBorder(new EmptyBorder(22, 30, 22, 30));
 
-        JPanel topRow = new JPanel(new BorderLayout());
-        topRow.setOpaque(false);
-        topRow.add(createGreeting(), BorderLayout.WEST);
-        JButton logout = Theme.ghostButton("로그아웃");
-        logout.setFont(Theme.font("로그아웃", Font.BOLD, 12));
+        PillButton logout = new PillButton("로그아웃", 13, 100, 36, 2, false);
         logout.addActionListener(event -> frame.logout());
         JPanel logoutRow = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
         logoutRow.setOpaque(false);
         logoutRow.add(logout);
+
+        JPanel topRow = new JPanel(new BorderLayout());
+        topRow.setOpaque(false);
+        topRow.add(createGreeting(), BorderLayout.WEST);
         topRow.add(logoutRow, BorderLayout.EAST);
         add(topRow, BorderLayout.NORTH);
         add(createMainContent(), BorderLayout.CENTER);
@@ -47,7 +50,6 @@ final class HomePanel extends JPanel {
     @Override
     protected void paintComponent(Graphics g) {
         super.paintComponent(g);
-
         Graphics2D g2 = (Graphics2D) g.create();
         Images.drawCover(g2, background, getWidth(), getHeight());
 
@@ -65,22 +67,173 @@ final class HomePanel extends JPanel {
         panel.setOpaque(false);
         panel.setLayout(new BoxLayout(panel, BoxLayout.Y_AXIS));
 
-        JLabel logo = Theme.label("✦ JAVA QUEST  ·  SPACE ADVENTURE", 13, new Color(205, 195, 255));
-        JLabel title = Theme.title("반가워요, Java 탐험가!");
+        // 닉네임만 포인트 색으로 강조 (HTML 특수문자는 이스케이프)
+        String nickname = service.user().nickname().replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+        JLabel title = Theme.title("<html>어서오세요! <span style='color:#7CE4B8'>" + nickname + "</span>님</html>");
         title.setForeground(Color.WHITE);
-        JLabel subtitle = Theme.label("기룡이와 함께 새로운 우주를 탐험해 보세요.", 15, new Color(225, 233, 250));
 
-        panel.add(logo);
-        panel.add(Box.createVerticalStrut(7));
+        panel.add(new TagLabel("✦ JAVA QUEST  ·  SPACE ADVENTURE"));
+        panel.add(Box.createVerticalStrut(10));
         panel.add(title);
         panel.add(Box.createVerticalStrut(4));
-        panel.add(subtitle);
+        panel.add(Theme.label("기룡이와 함께 새로운 우주를 탐험해 보세요.", 15, new Color(225, 233, 250)));
+        for (Component part : panel.getComponents()) ((JComponent) part).setAlignmentX(Component.LEFT_ALIGNMENT);
         return panel;
+    }
+
+    /** 상단 로고 문구: 보라빛 반투명 알약 배지 */
+    private static final class TagLabel extends JLabel {
+        TagLabel(String text) {
+            super(text);
+            setOpaque(false);
+            setForeground(new Color(215, 205, 255));
+            setFont(Theme.font(text, Font.BOLD, 12));
+            setBorder(new EmptyBorder(5, 14, 5, 14));
+        }
+
+        @Override
+        protected void paintComponent(Graphics graphics) {
+            Graphics2D g = (Graphics2D) graphics.create();
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            double h = getHeight() - 1.5;
+            RoundRectangle2D pill = new RoundRectangle2D.Double(0.75, 0.75, getWidth() - 1.5, h, h, h);
+            g.setPaint(new GradientPaint(0, 0, new Color(122, 90, 246, 70), getWidth(), 0, new Color(60, 136, 250, 55)));
+            g.fill(pill);
+            g.setStroke(new BasicStroke(1.2f));
+            g.setColor(new Color(190, 170, 255, 130));
+            g.draw(pill);
+            g.dispose();
+            super.paintComponent(graphics);
+        }
+    }
+
+    /**
+     * 공용 알약 버튼 (호버 시 빛이 짙어지는 애니메이션).
+     * primary=true : 빛 번짐 + 채워진 그라데이션 + 화살표 (모험 시작하기)
+     * primary=false: 유리 질감 + 보라~파랑 틴트, 화살표 없음 (로그아웃)
+     */
+    private static final class PillButton extends JButton {
+        private final String label;
+        private final int fontSize, pad;
+        private final boolean primary;
+        private float hover;
+        private Timer hoverTimer;
+
+        PillButton(String label, int fontSize, int width, int height, int pad, boolean primary) {
+            this.label = label;
+            this.fontSize = fontSize;
+            this.pad = pad;
+            this.primary = primary;
+            setOpaque(false);
+            setContentAreaFilled(false);
+            setBorderPainted(false);
+            setFocusPainted(false);
+            setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            setPreferredSize(new Dimension(width + pad * 2, height + pad * 2));
+            addMouseListener(new MouseAdapter() {
+                @Override public void mouseEntered(MouseEvent e) { animate(1f); }
+                @Override public void mouseExited(MouseEvent e) { animate(0f); }
+            });
+        }
+
+        private void animate(float target) {
+            if (hoverTimer != null) hoverTimer.stop();
+            hoverTimer = new Timer(16, e -> {
+                hover += (target - hover) * 0.28f;
+                if (Math.abs(target - hover) < 0.02f) {
+                    hover = target;
+                    hoverTimer.stop();
+                }
+                repaint();
+            });
+            hoverTimer.start();
+        }
+
+        /** amount > 0이면 흰색 쪽으로 밝게, < 0이면 어둡게 섞는다. */
+        private static Color mix(Color base, float amount, int alpha) {
+            int target = amount >= 0 ? 255 : 0;
+            float t = Math.abs(amount);
+            return new Color(Math.round(base.getRed() + (target - base.getRed()) * t),
+                    Math.round(base.getGreen() + (target - base.getGreen()) * t),
+                    Math.round(base.getBlue() + (target - base.getBlue()) * t), alpha);
+        }
+
+        @Override
+        protected void paintComponent(Graphics graphics) {
+            Graphics2D g = (Graphics2D) graphics.create();
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+            g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            if (!isEnabled()) g.setComposite(AlphaComposite.SrcOver.derive(0.6f));
+
+            double bw = getWidth() - pad * 2, bh = getHeight() - pad * 2;
+            double x = pad, y = pad - (primary ? 2.5 * hover : 0);
+            boolean pressed = getModel().isPressed();
+            RoundRectangle2D pill = new RoundRectangle2D.Double(x, y, bw, bh, bh, bh);
+
+            if (primary) {
+                // 빛 번짐: 바깥으로 갈수록 옅어지는 얇은 테두리를 겹쳐 그린다.
+                g.setStroke(new BasicStroke(1.6f));
+                for (int i = pad; i >= 1; i--) {
+                    double fade = 1 - i / (double) pad;
+                    g.setColor(new Color(132, 102, 255, (int) ((34 + 46 * hover) * fade * fade)));
+                    g.draw(new RoundRectangle2D.Double(x - i, y - i, bw + 2 * i, bh + 2 * i, bh + 2 * i, bh + 2 * i));
+                }
+                float lift = 0.10f * hover - (pressed ? 0.14f : 0f);
+                g.setPaint(new GradientPaint((float) x, 0, mix(PURPLE, lift, 255), (float) (x + bw), 0, mix(BLUE, lift, 255)));
+            } else {
+                g.setColor(new Color(12, 20, 48, 150));   // 유리 느낌의 어두운 바탕
+                g.fill(pill);
+                int tint = (int) Math.max(0, 55 + 110 * hover - (pressed ? 40 : 0));
+                g.setPaint(new GradientPaint((float) x, 0, mix(PURPLE, 0, tint), (float) (x + bw), 0, mix(BLUE, 0, tint)));
+            }
+            g.fill(pill);
+
+            // 윗면의 부드러운 반사광
+            Shape oldClip = g.getClip();
+            g.clip(pill);
+            g.setPaint(new GradientPaint(0, (float) y, new Color(255, 255, 255, primary ? 70 : 45),
+                    0, (float) (y + bh * 0.55), new Color(255, 255, 255, 0)));
+            g.fillRect((int) x, (int) y, (int) Math.ceil(bw), (int) Math.ceil(bh * 0.55));
+            g.setClip(oldClip);
+
+            g.setStroke(new BasicStroke(primary ? 1.4f : 1.3f));
+            g.setColor(new Color(255, 255, 255, (int) ((primary ? 120 : 95) + (primary ? 70 : 110) * hover)));
+            g.draw(pill);
+
+            // 글자(+화살표)를 한 덩어리로 가운데 정렬
+            Font font = Theme.font(label, Font.BOLD, fontSize);
+            FontMetrics metrics = g.getFontMetrics(font);
+            double gap = 10, arrowWidth = 18;
+            double total = metrics.stringWidth(label) + (primary ? gap + arrowWidth : 0);
+            double left = x + (bw - total) / 2;
+            float baseline = (float) (y + (bh + metrics.getAscent() - metrics.getDescent()) / 2);
+            g.setFont(font);
+            if (primary) {
+                g.setColor(new Color(20, 14, 70, 70));
+                g.drawString(label, (float) left, baseline + 1);
+            }
+            g.setColor(Color.WHITE);
+            g.drawString(label, (float) left, baseline);
+
+            if (primary) {
+                double ax = left + metrics.stringWidth(label) + gap + 3 * hover, cy = y + bh / 2;
+                Path2D.Double arrow = new Path2D.Double();
+                arrow.moveTo(ax, cy);
+                arrow.lineTo(ax + 15, cy);
+                arrow.moveTo(ax + 10, cy - 5.5);
+                arrow.lineTo(ax + 15.5, cy);
+                arrow.lineTo(ax + 10, cy + 5.5);
+                g.setStroke(new BasicStroke(2.3f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                g.draw(arrow);
+            }
+            g.dispose();
+        }
     }
 
     // 메인 영역
     private JPanel createMainContent() {
-        JPanel cards = new JPanel(new GridLayout(1, 2, 14, 0));      // 박스 가로 길이는 예전과 같이 화면의 절반
+        JPanel cards = new JPanel(new GridLayout(1, 2, 14, 0));      // 박스 가로 길이는 화면의 절반
         cards.setOpaque(false);
         cards.add(createLearningCard());
         cards.add(createStatusPills());
@@ -96,7 +249,7 @@ final class HomePanel extends JPanel {
     private JPanel createHeroPanel() {
         HeroPanel hero = new HeroPanel();
 
-        JButton startButton = new StartButton();
+        PillButton startButton = new PillButton("모험 시작하기", 16, 212, 50, GLOW, true);
         startButton.addActionListener(e -> {
             startButton.setEnabled(false);
             frame.showTravel();
@@ -104,123 +257,14 @@ final class HomePanel extends JPanel {
 
         JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         buttonPanel.setOpaque(false);
-        buttonPanel.setBorder(new EmptyBorder(0, 24 - StartButton.PAD, 22 - StartButton.PAD, 0));   // 빛 번짐 여백만큼 당겨 알약이 제자리에 오게 한다.
+        buttonPanel.setBorder(new EmptyBorder(0, 24 - GLOW, 22 - GLOW, 0));   // 빛 번짐 여백만큼 당겨 알약이 제자리에 오게 한다.
         buttonPanel.add(startButton);
 
         hero.add(buttonPanel, BorderLayout.SOUTH);
         return hero;
     }
 
-    /**
-     * 시작 버튼: 우주 배경과 어울리는 보라~파랑 알약 모양에 은은한 빛 번짐을 두른다.
-     * 마우스를 올리면 빛이 짙어지며 살짝 떠오르고, 누르면 어두워진다.
-     */
-    private static final class StartButton extends JButton {
-        private static final long serialVersionUID = 1L;
-        /** 빛 번짐이 잘리지 않도록 알약 바깥에 두는 여백 */
-        static final int PAD = 12;
-        private static final String LABEL = "모험 시작하기";
-        private float hover;
-        private Timer hoverTimer;
-
-        StartButton() {
-            setOpaque(false);
-            setContentAreaFilled(false);
-            setBorderPainted(false);
-            setFocusPainted(false);
-            setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-            setPreferredSize(new Dimension(212 + PAD * 2, 50 + PAD * 2));
-            addMouseListener(new MouseAdapter() {
-                @Override public void mouseEntered(MouseEvent event) { animate(1f); }
-                @Override public void mouseExited(MouseEvent event) { animate(0f); }
-            });
-        }
-
-        private void animate(float target) {
-            if (hoverTimer != null) hoverTimer.stop();
-            hoverTimer = new Timer(16, event -> {
-                hover += (target - hover) * 0.28f;
-                if (Math.abs(target - hover) < 0.02f) {
-                    hover = target;
-                    hoverTimer.stop();
-                }
-                repaint();
-            });
-            hoverTimer.start();
-        }
-
-        @Override
-        protected void paintComponent(Graphics graphics) {
-            Graphics2D g = (Graphics2D) graphics.create();
-            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
-            g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-            if (!isEnabled()) g.setComposite(AlphaComposite.SrcOver.derive(0.6f));
-            final double bw = getWidth() - PAD * 2, bh = getHeight() - PAD * 2;
-            final double x = PAD, y = PAD - 2.5 * hover;
-            final boolean pressed = getModel().isPressed();
-
-            // 빛 번짐: 알약 바깥으로 갈수록 옅어지는 얇은 테두리를 겹쳐 그린다.
-            g.setStroke(new BasicStroke(1.6f));
-            for (int i = PAD; i >= 1; i--) {
-                final double fade = 1 - i / (double) PAD;
-                g.setColor(new Color(132, 102, 255, (int) ((34 + 46 * hover) * fade * fade)));
-                g.draw(new RoundRectangle2D.Double(x - i, y - i, bw + 2 * i, bh + 2 * i, bh + 2 * i, bh + 2 * i));
-            }
-
-            final RoundRectangle2D pill = new RoundRectangle2D.Double(x, y, bw, bh, bh, bh);
-            final float lift = 0.10f * hover - (pressed ? 0.14f : 0f);
-            g.setPaint(new GradientPaint((float) x, 0, tone(new Color(122, 90, 246), lift),
-                    (float) (x + bw), 0, tone(new Color(60, 136, 250), lift)));
-            g.fill(pill);
-
-            // 윗면의 부드러운 반사광
-            final Shape oldClip = g.getClip();
-            g.clip(pill);
-            g.setPaint(new GradientPaint(0, (float) y, new Color(255, 255, 255, 70), 0, (float) (y + bh * 0.55), new Color(255, 255, 255, 0)));
-            g.fillRect((int) x, (int) y, (int) Math.ceil(bw), (int) Math.ceil(bh * 0.55));
-            g.setClip(oldClip);
-
-            g.setStroke(new BasicStroke(1.4f));
-            g.setColor(new Color(255, 255, 255, (int) (120 + 70 * hover)));
-            g.draw(pill);
-
-            // 글자와 화살표를 한 덩어리로 가운데에 놓는다.
-            final Font font = Theme.font(LABEL, Font.BOLD, 16);
-            final FontMetrics metrics = g.getFontMetrics(font);
-            final double arrowWidth = 18, gap = 10;
-            final double total = metrics.stringWidth(LABEL) + gap + arrowWidth;
-            final double left = x + (bw - total) / 2;
-            final float baseline = (float) (y + (bh + metrics.getAscent() - metrics.getDescent()) / 2);
-            g.setFont(font);
-            g.setColor(new Color(20, 14, 70, 70));
-            g.drawString(LABEL, (float) left, baseline + 1);
-            g.setColor(Color.WHITE);
-            g.drawString(LABEL, (float) left, baseline);
-
-            final double ax = left + metrics.stringWidth(LABEL) + gap + 3 * hover, cy = y + bh / 2;
-            final Path2D.Double arrow = new Path2D.Double();
-            arrow.moveTo(ax, cy);
-            arrow.lineTo(ax + 15, cy);
-            arrow.moveTo(ax + 10, cy - 5.5);
-            arrow.lineTo(ax + 15.5, cy);
-            arrow.lineTo(ax + 10, cy + 5.5);
-            g.setStroke(new BasicStroke(2.3f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-            g.draw(arrow);
-            g.dispose();
-        }
-
-        /** amount > 0이면 흰색 쪽으로 밝게, < 0이면 어둡게 섞는다. */
-        private static Color tone(Color base, float amount) {
-            final int target = amount >= 0 ? 255 : 0;
-            final float t = Math.abs(amount);
-            return new Color(Math.round(base.getRed() + (target - base.getRed()) * t),
-                    Math.round(base.getGreen() + (target - base.getGreen()) * t),
-                    Math.round(base.getBlue() + (target - base.getBlue()) * t));
-        }
-    }
-
-    // 현재 학습 카드: 월드 이름·제목은 월드맵과 같은 것을 쓴다(상단 안내와 같은 월드).
+    // 현재 학습 카드: 월드 이름·제목은 월드맵과 같은 것을 쓴다.
     private JPanel createLearningCard() {
         JPanel card = createInfoCard();
         card.add(Theme.label("진행 상황", 12, GREEN));
@@ -283,16 +327,14 @@ final class HomePanel extends JPanel {
         JPanel pill = new GlassPanel(16);
         pill.setLayout(new BorderLayout(10, 0));
         pill.setBorder(new EmptyBorder(9, 16, 9, 18));
-        JLabel mark = Theme.label(icon, 24, iconColor);
         JLabel number = Theme.label(value, 17, Color.WHITE);
         number.setFont(Theme.font(value, Font.BOLD, 17));
-        JLabel name = Theme.label(caption, 12, MUTED);
         JPanel words = new JPanel();
         words.setOpaque(false);
         words.setLayout(new BoxLayout(words, BoxLayout.Y_AXIS));
         words.add(number);
-        words.add(name);
-        pill.add(mark, BorderLayout.WEST);
+        words.add(Theme.label(caption, 12, MUTED));
+        pill.add(Theme.label(icon, 24, iconColor), BorderLayout.WEST);
         pill.add(words, BorderLayout.CENTER);
         return pill;
     }
@@ -309,7 +351,6 @@ final class HomePanel extends JPanel {
     private int completedWorldStages() {
         int count = 0;
         int worlds = Math.min(4, service.chapters().size());
-
         for (int i = 0; i < worlds; i++) {
             Chapter chapter = service.chapters().get(i);
             int stages = Math.min(4, chapter.missions().size());
@@ -333,16 +374,11 @@ final class HomePanel extends JPanel {
         protected void paintComponent(Graphics g) {
             Graphics2D g2 = (Graphics2D) g.create();
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-
-            // 순백색 대신 푸른빛이 도는 반투명 배경
-            g2.setColor(new Color(12, 20, 48, 150));
+            g2.setColor(new Color(12, 20, 48, 150));   // 순백색 대신 푸른빛이 도는 반투명 배경
             g2.fillRoundRect(0, 0, getWidth(), getHeight(), radius, radius);
-
-            // 얇고 은은한 테두리
-            g2.setColor(new Color(255, 255, 255, 70));
+            g2.setColor(new Color(255, 255, 255, 70)); // 얇고 은은한 테두리
             g2.setStroke(new BasicStroke(1f));
             g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, radius, radius);
-
             g2.dispose();
             super.paintComponent(g);
         }
@@ -374,8 +410,7 @@ final class HomePanel extends JPanel {
             super.paintComponent(g);
 
             Graphics2D g2 = (Graphics2D) g.create();
-            g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION,
-                    RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+            g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
 
             int w = getWidth();
             int h = getHeight();

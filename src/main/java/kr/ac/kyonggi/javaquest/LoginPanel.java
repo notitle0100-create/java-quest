@@ -1,18 +1,18 @@
 package kr.ac.kyonggi.javaquest;
 
-import java.awt.BorderLayout;
+import java.awt.BasicStroke;
 import java.awt.CardLayout;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
-import java.awt.GradientPaint;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.GridBagLayout;
 import java.awt.RenderingHints;
-import java.awt.image.BufferedImage;
+import java.awt.event.FocusAdapter;
+import java.awt.event.FocusEvent;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
@@ -22,20 +22,21 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JPasswordField;
 import javax.swing.JTextField;
-import javax.swing.SwingConstants;
+import javax.swing.border.Border;
 import javax.swing.border.EmptyBorder;
 import javax.swing.plaf.basic.BasicButtonUI;
 
-/** 앱 시작 화면: 로그인/회원가입. 성공하면 frame.onLogin으로 홈에 진입한다. */
 final class LoginPanel extends JPanel {
-    private static final Color INK = new Color(29, 38, 53);
-    private static final Color MUTED = new Color(104, 120, 143);
-    private static final Color LINE = new Color(226, 231, 240);
-    private static final Color GREEN = new Color(39, 170, 105);
+    private static final Color INK = new Color(245, 246, 255);
+    private static final Color MUTED = new Color(178, 187, 218);
+    private static final Color LINE = new Color(151, 164, 214, 140);
+    private static final Color GREEN = JourneyMapPanel.BOX[2][0];
+    private static final Color PURPLE = JourneyMapPanel.BOX[0][0];
+    private static final Color GOLD = new Color(255, 205, 96);
+    private static final Color SELECT = new Color(255, 64, 160);
 
     private final JavaQuestFrame frame;
     private final AuthService auth;
-    private final BufferedImage background = safeLoad("space-background.png");
     private final CardLayout cards = new CardLayout();
     private final JPanel deck = new JPanel(cards);
 
@@ -53,16 +54,14 @@ final class LoginPanel extends JPanel {
         this.frame = frame;
         this.auth = auth;
         setLayout(new GridBagLayout());
-        setOpaque(false);
+        setOpaque(true);
+        setBackground(new Color(13, 19, 40));
 
         JPanel content = new JPanel();
         content.setOpaque(false);
         content.setLayout(new BoxLayout(content, BoxLayout.Y_AXIS));
-        content.add(brand());
-        content.add(Box.createVerticalStrut(20));
-
         deck.setOpaque(false);
-        deck.setMaximumSize(new Dimension(420, 560));
+        deck.setMaximumSize(new Dimension(420, 580));
         deck.add(loginCard(), "login");
         deck.add(signupCard(), "signup");
         content.add(deck);
@@ -73,50 +72,15 @@ final class LoginPanel extends JPanel {
     protected void paintComponent(Graphics graphics) {
         super.paintComponent(graphics);
         Graphics2D g = (Graphics2D) graphics.create();
-        if (background != null) {
-            double scale = Math.max(getWidth() / (double) background.getWidth(),
-                    getHeight() / (double) background.getHeight());
-            int dw = (int) (background.getWidth() * scale);
-            int dh = (int) (background.getHeight() * scale);
-            g.drawImage(background, (getWidth() - dw) / 2, (getHeight() - dh) / 2, dw, dh, null);
-        } else {
-            g.setColor(new Color(16, 22, 50));
-            g.fillRect(0, 0, getWidth(), getHeight());
-        }
-        g.setPaint(new GradientPaint(0, 0, new Color(8, 17, 48, 150),
-                0, getHeight(), new Color(22, 16, 56, 180)));
+        CosmosArt.drawWorld(g, this, getWidth(), getHeight(), 0);
+        g.setColor(new Color(8, 17, 48, 120));
         g.fillRect(0, 0, getWidth(), getHeight());
         g.dispose();
     }
 
-    private JPanel brand() {
-        JPanel row = new JPanel(new FlowLayout(FlowLayout.CENTER, 12, 0));
-        row.setOpaque(false);
-        row.setAlignmentX(Component.CENTER_ALIGNMENT);
-        JLabel mark = new JLabel("JQ", SwingConstants.CENTER);
-        mark.setPreferredSize(new Dimension(52, 52));
-        mark.setOpaque(true);
-        mark.setBackground(Theme.PURPLE);
-        mark.setForeground(Color.WHITE);
-        mark.setFont(new Font("Malgun Gothic", Font.BOLD, 22));
-        mark.setBorder(BorderFactory.createLineBorder(new Color(74, 63, 175)));
-        JPanel words = new JPanel();
-        words.setOpaque(false);
-        words.setLayout(new BoxLayout(words, BoxLayout.Y_AXIS));
-        JLabel name = Theme.label("JAVA QUEST", 19, Color.WHITE);
-        name.setFont(new Font("Malgun Gothic", Font.BOLD, 19));
-        JLabel tag = Theme.label("GIRYONG WORLD", 9, new Color(170, 182, 216));
-        tag.setFont(new Font("Malgun Gothic", Font.BOLD, 9));
-        words.add(name);
-        words.add(tag);
-        row.add(mark);
-        row.add(words);
-        return row;
-    }
-
     private JPanel loginCard() {
-        GlassCard card = new GlassCard();
-        card.add(tag("WELCOME BACK", Theme.PURPLE));
+        GlassCard card = new GlassCard(JourneyMapPanel.BOX[0][1]);
+        card.add(tag("WELCOME BACK", GOLD));
         card.add(heading("로그인"));
         card.add(sub("탐험가 아이디로 로그인하고 모험을 이어가세요."));
         card.add(Box.createVerticalStrut(10));
@@ -124,7 +88,7 @@ final class LoginPanel extends JPanel {
         card.add(labeled("비밀번호", loginPw));
         card.add(loginError);
         card.add(Box.createVerticalStrut(6));
-        JButton go = primary("로그인  →", Theme.PURPLE);
+        JButton go = primary("로그인  →", PURPLE);
         go.addActionListener(event -> doLogin());
         card.add(go);
         card.add(Box.createVerticalStrut(12));
@@ -134,8 +98,8 @@ final class LoginPanel extends JPanel {
     }
 
     private JPanel signupCard() {
-        GlassCard card = new GlassCard();
-        card.add(tag("NEW EXPLORER", GREEN));
+        GlassCard card = new GlassCard(JourneyMapPanel.BOX[2][1]);
+        card.add(tag("NEW EXPLORER", GOLD));
         card.add(heading("회원가입"));
         card.add(sub("새 탐험가 계정을 만들어 진행도를 저장하세요."));
         card.add(Box.createVerticalStrut(10));
@@ -176,14 +140,13 @@ final class LoginPanel extends JPanel {
         frame.onLogin(new User(signupNick.getText().trim(), 1));
     }
 
-    // ---- 작은 UI 헬퍼 ----
     private JPanel labeled(String text, JComponent input) {
         JPanel box = new JPanel();
         box.setOpaque(false);
         box.setLayout(new BoxLayout(box, BoxLayout.Y_AXIS));
         box.setAlignmentX(Component.LEFT_ALIGNMENT);
         box.setBorder(new EmptyBorder(0, 0, 12, 0));
-        JLabel label = Theme.label(text, 12, new Color(71, 83, 108));
+        JLabel label = Theme.label(text, 12, new Color(222, 228, 250));
         label.setFont(new Font("Malgun Gothic", Font.BOLD, 12));
         label.setAlignmentX(Component.LEFT_ALIGNMENT);
         input.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -205,30 +168,57 @@ final class LoginPanel extends JPanel {
         return f;
     }
 
+    private static Border ring(Color color) {
+        return BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(color, 2, true), new EmptyBorder(0, 12, 0, 12));
+    }
+
     private static void styleField(JTextField f) {
         f.setMaximumSize(new Dimension(Integer.MAX_VALUE, 44));
         f.setPreferredSize(new Dimension(340, 44));
         f.setFont(new Font("Malgun Gothic", Font.PLAIN, 14));
-        f.setForeground(INK);
-        f.setBackground(Color.WHITE);
-        f.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(LINE), new EmptyBorder(0, 12, 0, 12)));
+        f.setForeground(Color.WHITE);
+        f.setCaretColor(Color.WHITE);
+        f.setSelectionColor(new Color(101, 81, 216));
+        f.setSelectedTextColor(Color.WHITE);
+        f.setBackground(new Color(14, 20, 56));
+        f.setBorder(ring(LINE));
+        f.addFocusListener(new FocusAdapter() {
+            @Override public void focusGained(FocusEvent e) { f.setBorder(ring(SELECT)); }
+            @Override public void focusLost(FocusEvent e) { f.setBorder(ring(LINE)); }
+        });
     }
 
     private JButton primary(String text, Color color) {
-        JButton button = new JButton(text);
+        JButton button = new JButton(text) {
+            @Override
+            protected void paintComponent(Graphics graphics) {
+                Graphics2D g = (Graphics2D) graphics.create();
+                g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                int w = getWidth() - 1, h = getHeight() - 7;
+                int top = getModel().isPressed() ? 5 : 0;
+                g.setColor(color.darker());
+                g.fillRoundRect(0, 6, w, h, 26, 26);
+                g.setColor(color);
+                g.fillRoundRect(0, top, w, h, 26, 26);
+                g.setStroke(new BasicStroke(3f));
+                g.setColor(Color.WHITE);
+                g.drawRoundRect(1, top + 1, w - 2, h - 2, 24, 24);
+                g.dispose();
+                super.paintComponent(graphics);
+            }
+        };
         button.setUI(new BasicButtonUI());
         button.setFont(new Font("Malgun Gothic", Font.BOLD, 15));
         button.setForeground(Color.WHITE);
-        button.setBackground(color);
-        button.setOpaque(true);
-        button.setContentAreaFilled(true);
+        button.setOpaque(false);
+        button.setContentAreaFilled(false);
         button.setBorderPainted(false);
         button.setFocusPainted(false);
-        button.setBorder(new EmptyBorder(13, 16, 13, 16));
+        button.setBorder(new EmptyBorder(13, 16, 19, 16));
         button.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
         button.setAlignmentX(Component.LEFT_ALIGNMENT);
-        button.setMaximumSize(new Dimension(Integer.MAX_VALUE, 50));
+        button.setMaximumSize(new Dimension(Integer.MAX_VALUE, 56));
         return button;
     }
 
@@ -244,7 +234,7 @@ final class LoginPanel extends JPanel {
         link.setContentAreaFilled(false);
         link.setBorderPainted(false);
         link.setFocusPainted(false);
-        link.setForeground(Theme.PURPLE);
+        link.setForeground(GOLD);
         link.setFont(new Font("Malgun Gothic", Font.BOLD, 12));
         link.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
         link.addActionListener(event -> onClick.run());
@@ -274,37 +264,35 @@ final class LoginPanel extends JPanel {
     }
 
     private JLabel errorLabel() {
-        JLabel label = Theme.label(" ", 12, new Color(220, 70, 70));
+        JLabel label = Theme.label(" ", 12, new Color(255, 145, 158));
         label.setAlignmentX(Component.LEFT_ALIGNMENT);
         label.setBorder(new EmptyBorder(4, 0, 0, 0));
         return label;
     }
 
-    private static BufferedImage safeLoad(String name) {
-        try {
-            return Images.load(name);
-        } catch (RuntimeException ignored) {
-            return null;
-        }
-    }
-
-    /** 반투명한 밝은 글래스 카드. */
     private static final class GlassCard extends JPanel {
-        GlassCard() {
+        private final Color shade;
+
+        GlassCard(Color shade) {
+            this.shade = shade;
             setOpaque(false);
             setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
-            setBorder(new EmptyBorder(26, 28, 24, 28));
-            setMaximumSize(new Dimension(420, 560));
+            setBorder(new EmptyBorder(26, 28, 34, 28));
+            setMaximumSize(new Dimension(420, 580));
         }
 
         @Override
         protected void paintComponent(Graphics graphics) {
             Graphics2D g = (Graphics2D) graphics.create();
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            g.setColor(new Color(244, 248, 255, 245));
-            g.fillRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 20, 20);
-            g.setColor(new Color(255, 255, 255, 200));
-            g.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 20, 20);
+            int w = getWidth() - 1, h = getHeight() - 9;
+            g.setColor(shade);
+            g.fillRoundRect(0, 8, w, h, 34, 34);
+            g.setColor(new Color(22, 27, 72, 238));
+            g.fillRoundRect(0, 0, w, h, 34, 34);
+            g.setStroke(new BasicStroke(4f));
+            g.setColor(Color.WHITE);
+            g.drawRoundRect(2, 2, w - 4, h - 4, 31, 31);
             g.dispose();
             super.paintComponent(graphics);
         }
