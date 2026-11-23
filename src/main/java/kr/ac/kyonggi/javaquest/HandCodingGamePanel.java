@@ -1,5 +1,6 @@
 package kr.ac.kyonggi.javaquest;
 
+import java.awt.BasicStroke;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
@@ -8,8 +9,13 @@ import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
+import java.awt.Graphics2D;
 import java.awt.GridLayout;
 import java.awt.Rectangle;
+import java.awt.RenderingHints;
+import java.awt.geom.Area;
+import java.awt.geom.Path2D;
+import java.awt.geom.RoundRectangle2D;
 import java.io.*;
 import java.nio.file.*;
 import java.util.*;
@@ -31,8 +37,10 @@ final class HandCodingGamePanel extends GamePanelBase {
     private JButton gameCompileButton;
     private JButton gameNextButton;
     private JLabel gameMessageLabel;
-    private JLabel gameGaugeLabel;
-    private JProgressBar gameGaugeBar;
+    private JProgressBar myHpBar, bossHpBar;
+    private JLabel myHpLabel, bossHpLabel, myBubble, bossBubble;
+    private CharacterView bossView;
+    private boolean bossHurt;
     private boolean lastAnswerCorrect;
 
     HandCodingGamePanel(JavaQuestFrame frame, LearningService service, Mission mission) {
@@ -78,12 +86,11 @@ final class HandCodingGamePanel extends GamePanelBase {
 
     private void setupGameUI() {
         // 공용 게임 헤더(← 월드맵 · STAGE · 제목 · 설명). 배경은 skin.paintBackground가 그린다.
-        addGameHeader("Java 코드를 직접 작성하여 문제를 풀어요.");
-        // game2처럼 내용은 왼쪽에 붙이고 오른쪽 250px은 행성 풍경이 보이도록 비워 둔다.
-        setBorder(Theme.padding(24, 34, 30, 34 + 250));
+        addGameHeader("Java 코드를 작성해 태닝기룡이를 물리쳐요!");
+        setBorder(Theme.padding(20, 34, 26, 34));
 
-        add(gaugeRow());
-        add(Box.createVerticalStrut(14));
+        add(battleBand());
+        add(Box.createVerticalStrut(12));
 
         // 중앙: 문제 | 코드 입력 (2열)
         JPanel columns = new JPanel(new GridLayout(1, 2, 16, 0));
@@ -139,28 +146,151 @@ final class HandCodingGamePanel extends GamePanelBase {
         gameNextButton.addActionListener(e -> nextButtonClicked());
     }
 
-    /** 게이지 바 줄. */
-    private JPanel gaugeRow() {
-        JPanel row = new JPanel(new BorderLayout(12, 0));
-        row.setOpaque(false);
-        row.setAlignmentX(Component.LEFT_ALIGNMENT);
-        row.setMaximumSize(new Dimension(Integer.MAX_VALUE, 28));
-        JLabel title = new JLabel("게이지");
-        title.setFont(new Font("Dialog", Font.BOLD, 12));
-        title.setForeground(skin.accent());
-        gameGaugeBar = new JProgressBar(0, 100);
-        gameGaugeBar.setValue(50);
-        gameGaugeBar.setBorderPainted(false);
-        gameGaugeBar.setForeground(skin.accent());
-        gameGaugeBar.setBackground(skin.codeBackground());
-        gameGaugeBar.setUI(new BasicProgressBarUI());
-        gameGaugeLabel = new JLabel("50 / 100");
-        gameGaugeLabel.setFont(new Font("Dialog", Font.BOLD, 13));
-        gameGaugeLabel.setForeground(skin.ink());
-        row.add(title, BorderLayout.WEST);
-        row.add(gameGaugeBar, BorderLayout.CENTER);
-        row.add(gameGaugeLabel, BorderLayout.EAST);
-        return row;
+    private static final Color PLAYER_HP = new Color(90, 160, 240);
+    private static final Color BOSS_HP = new Color(255, 122, 168);
+
+    /** 대결 밴드: 기룡이(나) vs 태닝기룡이(보스). HP는 게이지를 거울로 쓴다(내 HP + 태닝 HP = 100). */
+    private JPanel battleBand() {
+        JPanel band = new JPanel(new GridLayout(1, 3, 10, 0));
+        band.setOpaque(false);
+        band.setAlignmentX(Component.LEFT_ALIGNMENT);
+        band.setMaximumSize(new Dimension(Integer.MAX_VALUE, 196));
+
+        // 왼쪽: 기룡이(나) — 챕터 캐릭터
+        myBubble = bubble("내가 이긴다! 💪", true);
+        CharacterView playerView = new CharacterView(true);
+        myHpBar = hpBar(PLAYER_HP);
+        myHpLabel = hpLabel();
+        band.add(fighter(myBubble, playerView, "기룡이 (나)", PLAYER_HP, myHpBar, myHpLabel, false));
+
+        // 가운데: VS
+        JPanel vs = new JPanel();
+        vs.setOpaque(false);
+        vs.setLayout(new BoxLayout(vs, BoxLayout.Y_AXIS));
+        JLabel badge = new JLabel("VS", SwingConstants.CENTER);
+        badge.setFont(new Font("Dialog", Font.BOLD, 30));
+        badge.setForeground(Color.WHITE);
+        badge.setAlignmentX(Component.CENTER_ALIGNMENT);
+        vs.add(Box.createVerticalGlue());
+        vs.add(badge);
+        vs.add(Box.createVerticalGlue());
+        band.add(vs);
+
+        // 오른쪽: 태닝기룡이(보스)
+        bossBubble = bubble("큭… 덤벼 봐! 😏", false);
+        bossView = new CharacterView(false);
+        bossHpBar = hpBar(BOSS_HP);
+        bossHpLabel = hpLabel();
+        band.add(fighter(bossBubble, bossView, "태닝기룡이 (보스)", BOSS_HP, bossHpBar, bossHpLabel, true));
+        return band;
+    }
+
+    /** 말풍선·캐릭터·이름·HP바를 세로로 쌓은 한 명. */
+    private JPanel fighter(JLabel bubble, CharacterView view, String name, Color hpColor, JProgressBar bar, JLabel hpLabel, boolean boss) {
+        JPanel col = new JPanel(new BorderLayout(0, 4));
+        col.setOpaque(false);
+        col.add(new BattleBubble(bubble), BorderLayout.NORTH);
+        col.add(view, BorderLayout.CENTER);
+        JPanel bottom = new JPanel(new BorderLayout(0, 3));
+        bottom.setOpaque(false);
+        JLabel nameLabel = new JLabel(name, SwingConstants.CENTER);
+        nameLabel.setFont(new Font("Dialog", Font.BOLD, 13));
+        nameLabel.setForeground(hpColor);
+        JPanel barRow = new JPanel(new BorderLayout(6, 0));
+        barRow.setOpaque(false);
+        barRow.add(bar, BorderLayout.CENTER);
+        barRow.add(hpLabel, BorderLayout.EAST);
+        bottom.add(nameLabel, BorderLayout.NORTH);
+        bottom.add(barRow, BorderLayout.SOUTH);
+        col.add(bottom, BorderLayout.SOUTH);
+        return col;
+    }
+
+    private JProgressBar hpBar(Color color) {
+        JProgressBar bar = new JProgressBar(0, 100);
+        bar.setValue(50);
+        bar.setBorderPainted(false);
+        bar.setForeground(color);
+        bar.setBackground(new Color(255, 255, 255, 30));
+        bar.setUI(new BasicProgressBarUI());
+        bar.setPreferredSize(new Dimension(120, 12));
+        return bar;
+    }
+
+    private JLabel hpLabel() {
+        JLabel label = new JLabel("50");
+        label.setFont(new Font("Dialog", Font.BOLD, 12));
+        label.setForeground(skin.ink());
+        return label;
+    }
+
+    private JLabel bubble(String text, boolean me) {
+        JLabel label = new JLabel(text, SwingConstants.CENTER);
+        label.setFont(new Font("Dialog", Font.BOLD, 13));
+        label.setForeground(skin.ink());
+        return label;
+    }
+
+    /** 캐릭터 한 명을 그리는 칸. 나=챕터 기룡이, 보스=태닝(피격 시 울상). */
+    private final class CharacterView extends JPanel {
+        private final boolean player;
+
+        CharacterView(boolean player) {
+            this.player = player;
+            setOpaque(false);
+            setPreferredSize(new Dimension(150, 130));
+        }
+
+        @Override
+        protected void paintComponent(Graphics graphics) {
+            super.paintComponent(graphics);
+            if (player) {
+                Theme.drawCharacter((java.awt.Graphics2D) graphics, mission.chapterNumber(), 0, 0, getWidth(), getHeight());
+            } else {
+                int ch = mission.chapterNumber();
+                String base = (ch >= 1 && ch <= 4) ? "tanning-ch" + ch : "tanning";
+                Theme.drawMascot((Graphics2D) graphics, base + (bossHurt ? "-hurt" : "") + ".png",
+                        0, 0, getWidth(), getHeight());
+            }
+        }
+    }
+
+    /** 다크 말풍선 (game2와 같은 모양: 어두운 유리 + 포인트 테두리 + 꼬리). */
+    private final class BattleBubble extends JPanel {
+        private static final int TAIL = 18;
+
+        BattleBubble(JLabel text) {
+            setOpaque(false);
+            setLayout(new BorderLayout());
+            setBorder(Theme.padding(9, 12, 9 + TAIL, 12));
+            text.setHorizontalAlignment(SwingConstants.CENTER);
+            add(text, BorderLayout.CENTER);
+        }
+
+        @Override
+        protected void paintComponent(Graphics graphics) {
+            Graphics2D g = (Graphics2D) graphics.create();
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            float bw = getWidth() - 3f, bh = getHeight() - TAIL - 2f;
+            Area shape = new Area(new RoundRectangle2D.Float(1, 1, bw, bh, 20, 20));
+            float baseRight = getWidth() - 44f, baseLeft = baseRight - 24, tipX = baseLeft - 16, bottom = bh + TAIL;
+            Path2D.Float tail = new Path2D.Float();
+            tail.moveTo(baseLeft, bh - 1);
+            tail.curveTo(baseLeft - 2, bh + TAIL * 0.45f, tipX + 6, bottom - 8, tipX, bottom);
+            tail.curveTo(tipX + 14, bottom - 2, baseRight, bh + TAIL * 0.5f, baseRight, bh - 1);
+            tail.closePath();
+            shape.add(new Area(tail));
+            Color base = skin.codeBackground(), accent = skin.accent();
+            g.setColor(new Color((base.getRed() * 82 + accent.getRed() * 18) / 100,
+                    (base.getGreen() * 82 + accent.getGreen() * 18) / 100,
+                    (base.getBlue() * 82 + accent.getBlue() * 18) / 100, 240));
+            g.fill(shape);
+            g.setColor(accent);
+            g.setStroke(new BasicStroke(1.6f));
+            g.draw(shape);
+            g.dispose();
+            super.paintComponent(graphics);
+        }
     }
 
     /** 입력값 한 줄. */
@@ -330,34 +460,32 @@ final class HandCodingGamePanel extends GamePanelBase {
                     String explanation = gameService.getExplanation(currentGameId);
 
                     lastAnswerCorrect = isCorrect;
+                    bossHurt = isCorrect;   // 정답이면 태닝기룡이 울상
 
                     if (isCorrect) {
-                        gameMessageLabel.setText("✅ 정답입니다! (+10점) - 다음으로 넘어가세요");
+                        gameMessageLabel.setText("⚔ 정답! 태닝기룡이에게 공격 (+20)");
                         gameMessageLabel.setForeground(skin.success());
+                        myBubble.setText("받아라! ⚔");
+                        bossBubble.setText("크윽…! 😣");
                         gameNextButton.setText("다음 ▶");
                         gameNextButton.setEnabled(true);
                         gameSubmitButton.setEnabled(false);
                     } else {
-                        gameMessageLabel.setText("❌ 오답입니다 (-10점) - 건너뛰거나 다시 시도하세요");
+                        gameMessageLabel.setText("💥 오답! 태닝기룡이의 반격 (-10)");
                         gameMessageLabel.setForeground(skin.danger());
+                        myBubble.setText("윽…! 😵");
+                        bossBubble.setText("하하, 약한데? 😏");
                         gameNextButton.setText("⏭ 건너뛰기");
                         gameNextButton.setEnabled(true);
                         gameSubmitButton.setEnabled(true);
                     }
 
                     updateGameScreen();
+                    bossView.repaint();
 
-                    int currentGauge = ((HandCodingGameService) gameService).getSessionGauge(currentGameId);
-                    if (currentGauge <= 0) {
-                        JOptionPane.showMessageDialog(HandCodingGamePanel.this,
-                            "게이지가 0이 되면 게임을 종료합니다.",
-                            "게임 종료", JOptionPane.INFORMATION_MESSAGE);
-                        try {
-                            gameService.endGame(currentGameId);
-                            complete(1000, 3);
-                        } catch (IOException ex) {
-                            ex.printStackTrace();
-                        }
+                    int myHp = ((HandCodingGameService) gameService).getSessionGauge(currentGameId);
+                    if (myHp <= 0) {   // 내 HP 0 → 즉시 패배
+                        finishBattle(false);
                         return;
                     }
 
@@ -376,28 +504,29 @@ final class HandCodingGamePanel extends GamePanelBase {
 
     private void nextButtonClicked() {
         try {
-            if (!lastAnswerCorrect) {
+            if (!lastAnswerCorrect) {   // 건너뛰기 = 반격당함
                 ((HandCodingGameService) gameService).applySkipPenalty(currentGameId);
-                int currentGauge = ((HandCodingGameService) gameService).getSessionGauge(currentGameId);
-                if (currentGauge <= 0) {
-                    JOptionPane.showMessageDialog(this,
-                        "게이지가 0이 되면 게임을 종료합니다.",
-                        "게임 종료", JOptionPane.INFORMATION_MESSAGE);
-                    gameService.endGame(currentGameId);
-                    complete(100, 1);
+                updateGameScreen();
+                if (((HandCodingGameService) gameService).getSessionGauge(currentGameId) <= 0) {
+                    finishBattle(false);
                     return;
                 }
             }
 
             Question nextQuestion = gameService.nextQuestion(currentGameId);
-            if (nextQuestion == null) {
-                complete(1000, 3);
+            if (nextQuestion == null) {   // 문제 다 풀었으면 HP 비교 (동점=50이면 내 승리)
+                int myHp = ((HandCodingGameService) gameService).getSessionGauge(currentGameId);
+                finishBattle(myHp >= 50);
             } else {
                 currentQuestion = nextQuestion;
                 updateGameScreen();
                 gameCodeArea.setText("");
                 gameInputField.setText("");
                 gameMessageLabel.setText("");
+                myBubble.setText("가자! 💪");
+                bossBubble.setText("이번엔 못 맞힐 걸? 😏");
+                bossHurt = false;
+                bossView.repaint();
                 gameSubmitButton.setEnabled(true);
                 gameNextButton.setEnabled(false);
                 gameResultArea.setText("");
@@ -413,13 +542,22 @@ final class HandCodingGamePanel extends GamePanelBase {
         }
 
         try {
-            Game game = gameService.getGame(currentGameId);
-            int gauge = game.currentScore();
-            gameGaugeBar.setValue(gauge);
-            gameGaugeBar.setString(gauge + "/100");
-            gameGaugeLabel.setText(gauge + "/100");
+            int myHp = gameService.getGame(currentGameId).currentScore();
+            int bossHp = 100 - myHp;
+            myHpBar.setValue(myHp);
+            bossHpBar.setValue(bossHp);
+            myHpLabel.setText(String.valueOf(myHp));
+            bossHpLabel.setText(String.valueOf(bossHp));
         } catch (Exception e) {
-            System.err.println("게이지 업데이트 실패: " + e.getMessage());
+            System.err.println("HP 업데이트 실패: " + e.getMessage());
         }
+    }
+
+    /** 대결 종료: 내 HP가 태닝보다 높으면(또는 같으면) 승리. */
+    private void finishBattle(boolean win) {
+        JOptionPane.showMessageDialog(this,
+                win ? "🎉 승리! 태닝기룡이를 물리쳤어요!" : "😢 패배… 태닝기룡이에게 졌어요.",
+                win ? "승리" : "패배", JOptionPane.INFORMATION_MESSAGE);
+        complete(win ? 1000 : 100, win ? 3 : 1);
     }
 }

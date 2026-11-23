@@ -187,6 +187,22 @@ public final class Theme {
         mascotGraphics.dispose();
     }
 
+    private static final java.util.Map<String, BufferedImage> MASCOTS = new java.util.HashMap<>();
+
+    /** 이름으로 마스코트 이미지를 그린다(예: "tanning.png"). 없으면 아무것도 안 그린다. */
+    public static void drawMascot(Graphics2D graphics, String name, int x, int y, int width, int height) {
+        if (width <= 0 || height <= 0) return;
+        BufferedImage image = MASCOTS.computeIfAbsent(name, Theme::loadMascot);
+        if (image == null) return;
+        double scale = Math.min(width / (double) image.getWidth(), height / (double) image.getHeight());
+        int drawWidth = Math.max(1, (int) Math.round(image.getWidth() * scale));
+        int drawHeight = Math.max(1, (int) Math.round(image.getHeight() * scale));
+        Graphics2D g = (Graphics2D) graphics.create();
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+        g.drawImage(image, x + (width - drawWidth) / 2, y + (height - drawHeight) / 2, drawWidth, drawHeight, null);
+        g.dispose();
+    }
+
     public static final class Mascot extends JPanel {
         public Mascot() {
             setOpaque(false);
