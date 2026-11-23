@@ -54,13 +54,17 @@ final class GiryongPanel extends JPanel {
         this(mission, DEFAULT_SCALE);
     }
 
-    /** scale: 스프라이트 배율. 패널 크기도 이 값에 맞춰 정해진다. */
+    /** FIT: 고정 배율 대신 패널에 들어가는 가장 큰 크기로 그린다. */
+    static final double FIT = 0;
+
+    /** scale: 스프라이트 배율. 패널 크기도 이 값에 맞춰 정해진다. FIT이면 기본 크기를 최소로 두고 늘어난 만큼 키운다. */
     GiryongPanel(Mission mission, double scale) {
         this.stage = planetIndex(mission) + 1;
         this.scale = scale;
 
         setOpaque(false);
-        Dimension size = new Dimension((int) Math.round(450 * scale), (int) Math.round(880 * scale));
+        double sizeScale = scale == FIT ? DEFAULT_SCALE : scale;
+        Dimension size = new Dimension((int) Math.round(450 * sizeScale), (int) Math.round(880 * sizeScale));
         setPreferredSize(size);
         setMinimumSize(size);
 
@@ -123,8 +127,12 @@ final class GiryongPanel extends JPanel {
 
         try {
             // 가로 중심, 발 기준점. 표정이 바뀌어도 이 값은 고정한다.
-            assets.frame(MascotAssets.CharacterId.GIRYONG, stage, expression)
-                    .draw(g2, getWidth() / 2, getHeight() - 3, scale);
+            MascotAssets.Frame frame = assets.frame(MascotAssets.CharacterId.GIRYONG, stage, expression);
+            // FIT: 보이는 부분(발~머리)이 패널 높이, 프레임 폭이 패널 폭을 넘지 않는 가장 큰 배율.
+            double drawScale = scale != FIT ? scale
+                    : Math.min(getWidth() / (double) frame.width(), (getHeight() - 3) / (double) frame.visibleHeight());
+            if (drawScale <= 0) return true;
+            frame.draw(g2, getWidth() / 2, getHeight() - 3, drawScale);
             return true;
         } catch (RuntimeException e) {
             if (!drawFailureLogged) {
