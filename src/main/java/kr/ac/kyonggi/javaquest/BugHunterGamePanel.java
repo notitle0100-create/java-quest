@@ -18,12 +18,12 @@ import javax.swing.Timer;
 final class BugHunterGamePanel extends GamePanelBase {
     private int secondsLeft = 15;
     private final JLabel timeLabel = Theme.label("15초", 22, Theme.RED);
-    private final JLabel status = Theme.label("정상 코드와 다른 줄을 하나 고르세요.", 14, Theme.MUTED);
+    private final JLabel status = Theme.label("정상 코드와 다른 줄을 하나 고르세요.", 18, Theme.MUTED);
     private final Timer timer;
 
     BugHunterGamePanel(JavaQuestFrame frame, LearningService service, Mission mission) {
         super(frame, service, mission);
-        addGameHeader("정상 코드와 비교해 버그가 숨은 한 줄을 제한 시간 안에 선택하세요.");
+        addGameHeader();
 
         JPanel game = panelCard();
         game.setLayout(new BorderLayout(18, 16));
@@ -41,16 +41,15 @@ final class BugHunterGamePanel extends GamePanelBase {
         middle.setOpaque(false);
         JPanel reference = new JPanel(new BorderLayout(0, 8));
         reference.setOpaque(false);
-        reference.add(Theme.label("기준 코드", 14, Theme.PURPLE_DARK), BorderLayout.NORTH);
-        JScrollPane codeScroll = new JScrollPane(codeArea(mission.referenceCode(), false));
-        codeScroll.setBorder(BorderFactory.createEmptyBorder());
+        reference.add(Theme.label("기준 코드", 18, Theme.PURPLE_DARK), BorderLayout.NORTH);
+        JScrollPane codeScroll = codeScroll(codeLabel(mission.referenceCode(), 22f));
         reference.add(codeScroll, BorderLayout.CENTER);
         middle.add(reference);
 
         JPanel candidates = new JPanel();
         candidates.setOpaque(false);
         candidates.setLayout(new BoxLayout(candidates, BoxLayout.Y_AXIS));
-        JLabel candidateTitle = Theme.label("버그 후보", 14, Theme.PURPLE_DARK);
+        JLabel candidateTitle = Theme.label("버그 후보", 18, Theme.PURPLE_DARK);
         candidateTitle.setAlignmentX(LEFT_ALIGNMENT);
         candidates.add(candidateTitle);
         candidates.add(Box.createVerticalStrut(8));
@@ -73,7 +72,7 @@ final class BugHunterGamePanel extends GamePanelBase {
         add(game);
         add(Box.createVerticalStrut(14));
         JPanel hint = panelCard();
-        hint.add(Theme.label("🐉 기룡이의 힌트  " + mission.hint(), 14, Theme.PURPLE_DARK));
+        hint.add(Theme.label("🐉 기룡이의 힌트  " + mission.hint(), 18, Theme.PURPLE_DARK));
         add(hint);
 
         timer = new Timer(1000, event -> tick());

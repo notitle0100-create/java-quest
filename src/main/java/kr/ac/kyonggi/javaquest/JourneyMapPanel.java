@@ -65,14 +65,14 @@ final class JourneyMapPanel extends JPanel {
     private static final Color SELECT_GLOW_INNER = new Color(255, 64, 160, 110);
     private static final Color SELECT_EDGE = new Color(255, 255, 255, 235);
     /**
-     * 월드(행성)별 스테이지 카드 색 {윗면, 아랫면 그늘}. 행성 그림 위에서 또렷이 구분되면서 월드의 분위기와 어울리게 잡았다.
+     * 월드(행성)별 스테이지 카드 색 {윗면, 아랫면 그늘}. 각 행성의 색 계열(지구 초록, 달 라벤더, 토성 청동, 태양 주홍)에 맞췄다.
      * 흰 그림이 잘 보이도록 노랑 계열은 쓰지 않는다. 하단바의 현재 탭 표시에도 같은 색을 쓴다.
      */
     static final Color[][] BOX = {
-        {new Color(116, 88, 224), new Color(78, 58, 168)},      // 지구: 파랑·초록 행성 위의 보라
-        {new Color(48, 100, 222), new Color(30, 68, 166)},      // 달: 은은한 라벤더 행성 위의 코발트 파랑
-        {new Color(16, 150, 160), new Color(8, 104, 116)},      // 토성: 베이지 줄무늬 행성 위의 청록
-        {new Color(160, 56, 184), new Color(108, 34, 134)}};    // 태양: 주황 행성 위의 자주
+        {new Color(30, 146, 104), new Color(18, 98, 70)},        // 지구: 파랑·초록 행성에 어울리는 숲 초록
+        {new Color(98, 108, 184), new Color(68, 76, 138)},       // 달: 은은한 라벤더·은빛 행성에 어울리는 슬레이트 라벤더
+        {new Color(178, 112, 52), new Color(126, 76, 30)},       // 토성: 베이지 줄무늬 행성에 어울리는 청동 갈색
+        {new Color(212, 78, 48), new Color(154, 50, 30)}};       // 태양: 주황 행성에 어울리는 불꽃 주홍
     /** 잠긴 카드: 지금 할 수 있는 카드가 먼저 눈에 띄도록 어두운 청회색으로 가라앉힌다. */
     private static final Color LOCKED_FACE = new Color(86, 93, 138), LOCKED_SHADE = new Color(58, 64, 104);
     private static final Color LOCKED_EDGE = new Color(255, 255, 255, 110), LOCKED_LOCK = new Color(192, 200, 232);
@@ -716,21 +716,6 @@ final class JourneyMapPanel extends JPanel {
             StageIcons.draw(g, stage, 44 - ICON / 2.0, 40 - ICON / 2.0 - 1, ICON, Color.WHITE, drop, 2.5);
         }
 
-        /** 카드 오른쪽 위에 얻은 별 개수(1~3)를 보여 주는 금빛 알약. 행성 위에서도 읽히도록 흰 테두리를 두르고 별을 크게 그린다. */
-        private void paintStars(Graphics2D g, int count) {
-            final String text = "★".repeat(count);
-            final Font font = Theme.font("★", Font.BOLD, 12);
-            final FontMetrics metrics = g.getFontMetrics(font);
-            final int width = Math.max(26, metrics.stringWidth(text) + 10), height = 20, x = 90 - width, y = -5;
-            g.setColor(Color.WHITE);
-            g.fillRoundRect(x - 2, y - 2, width + 4, height + 4, 15, 15);
-            g.setColor(new Color(255, 205, 80));
-            g.fillRoundRect(x, y, width, height, 12, 12);
-            g.setColor(new Color(122, 74, 10));
-            g.setFont(font);
-            g.drawString(text, x + (width - metrics.stringWidth(text)) / 2, y + (height + metrics.getAscent() - metrics.getDescent()) / 2);
-        }
-
         /** 선택한 노드를 감싸는 분홍 고리: 번지는 빛 두 겹 + 흰 가는 선 + 분홍 굵은 선. */
         private void paintSelection(Graphics2D g) {
             g.setColor(SELECT_GLOW_OUTER);
@@ -755,7 +740,6 @@ final class JourneyMapPanel extends JPanel {
             final double shakeX = shakeProgress >= 1 ? 0 : Math.sin(shakeProgress * Math.PI * 6) * 5 * (1 - shakeProgress);
             g.translate(PAD_X + shakeX, PAD_Y - 5 * hoverAmount);
             final boolean locked = !isStageUnlocked(world, stage);
-            final int stars = locked ? 0 : stageStars(world, stage);
             final boolean selected = world == selectedWorld && stage == selectedStage;
             final Color[] box = BOX[world - 1];
             final Color face = locked ? LOCKED_FACE : box[0];
@@ -778,7 +762,6 @@ final class JourneyMapPanel extends JPanel {
             } else {
                 paintIcon(g, shade);
             }
-            if (stars > 0) paintStars(g, Math.min(stars, 3));
             g.dispose();
         }
     }

@@ -30,6 +30,7 @@ final class HandCodingGamePanel extends GamePanelBase {
     private Question currentQuestion;
 
     private JTextArea gameProblemArea;
+    private String lastFitSignature = "";
     private JTextArea gameResultArea;
     private JTextArea gameCodeArea;
     private JTextField gameInputField;
@@ -86,33 +87,43 @@ final class HandCodingGamePanel extends GamePanelBase {
 
     private void setupGameUI() {
         // 공용 게임 헤더(← 월드맵 · STAGE · 제목 · 설명). 배경은 skin.paintBackground가 그린다.
-        addGameHeader("Java 코드를 작성해 태닝기룡이를 물리쳐요!");
-        setBorder(Theme.padding(20, 34, 26, 34));
+        addGameHeader();
+        setBorder(Theme.padding(10, 34, 14, 34));
 
         add(battleBand());
-        add(Box.createVerticalStrut(12));
+        add(Box.createVerticalStrut(8));
 
         // 중앙: 문제 | 코드 입력 (2열)
         JPanel columns = new JPanel(new GridLayout(1, 2, 16, 0));
         columns.setOpaque(false);
         columns.setAlignmentX(Component.LEFT_ALIGNMENT);
         columns.setMaximumSize(new Dimension(Integer.MAX_VALUE, Integer.MAX_VALUE));
+        // 스크롤 없이 한 화면에 들어오도록 기본 높이는 작게 두고, 남는 높이를 이 칸이 모두 가져간다.
+        columns.setPreferredSize(new Dimension(100, 240));
+        columns.setMinimumSize(new Dimension(100, 160));
 
         gameProblemArea = glassTextArea(false, false);
         columns.add(sectionCard("📌 문제", gameProblemArea));
+        gameProblemArea.addComponentListener(new java.awt.event.ComponentAdapter() {
+            @Override
+            public void componentResized(java.awt.event.ComponentEvent event) {
+                fitProblemFont();
+            }
+        });
 
-        gameCodeArea = codeArea("", true);
+        gameCodeArea = flexibleCodeArea("", true);
         gameCodeArea.setLineWrap(true);
+        gameCodeArea.setColumns(1);
         gameInputField = new JTextField();
         styleInputField(gameInputField);
         JPanel codeBody = new JPanel(new BorderLayout(0, 10));
         codeBody.setOpaque(false);
-        codeBody.add(new JScrollPane(gameCodeArea), BorderLayout.CENTER);
+        codeBody.add(gameCodeArea, BorderLayout.CENTER);
         codeBody.add(inputRow(), BorderLayout.SOUTH);
         columns.add(sectionCard("💻 코드 입력", codeBody));
 
         add(columns);
-        add(Box.createVerticalStrut(14));
+        add(Box.createVerticalStrut(8));
 
         // 버튼 줄
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 0));
@@ -124,7 +135,7 @@ final class HandCodingGamePanel extends GamePanelBase {
         gameNextButton = filledButton("다음 ▶", false);
         gameNextButton.setEnabled(false);
         gameMessageLabel = new JLabel("");
-        gameMessageLabel.setFont(new Font("Dialog", Font.BOLD, 13));
+        gameMessageLabel.setFont(new Font("Dialog", Font.BOLD, 18));
         gameMessageLabel.setForeground(skin.ink());
         buttons.add(gameCompileButton);
         buttons.add(gameSubmitButton);
@@ -132,14 +143,20 @@ final class HandCodingGamePanel extends GamePanelBase {
         buttons.add(Box.createHorizontalStrut(8));
         buttons.add(gameMessageLabel);
         add(buttons);
-        add(Box.createVerticalStrut(12));
+        add(Box.createVerticalStrut(8));
 
         // 실행 결과
         gameResultArea = glassTextArea(false, true);
         JPanel resultCard = sectionCard("🖨 실행 결과", gameResultArea);
         resultCard.setAlignmentX(Component.LEFT_ALIGNMENT);
-        resultCard.setMaximumSize(new Dimension(Integer.MAX_VALUE, 150));
+        resultCard.setPreferredSize(new Dimension(100, 96));
+        resultCard.setMaximumSize(new Dimension(Integer.MAX_VALUE, 130));
         add(resultCard);
+
+        // 머리글·띠는 가운데 정렬, 나머지는 왼쪽 정렬이라 BoxLayout이 본문을 오른쪽으로 밀어 왼쪽이 비었다. 모두 왼쪽으로 맞춘다.
+        for (Component part : getComponents()) {
+            if (part instanceof javax.swing.JComponent component) component.setAlignmentX(Component.LEFT_ALIGNMENT);
+        }
 
         gameCompileButton.addActionListener(e -> compileButtonClicked());
         gameSubmitButton.addActionListener(e -> submitButtonClicked());
@@ -154,7 +171,8 @@ final class HandCodingGamePanel extends GamePanelBase {
         JPanel band = new JPanel(new GridLayout(1, 3, 10, 0));
         band.setOpaque(false);
         band.setAlignmentX(Component.LEFT_ALIGNMENT);
-        band.setMaximumSize(new Dimension(Integer.MAX_VALUE, 196));
+        band.setPreferredSize(new Dimension(100, 176));
+        band.setMaximumSize(new Dimension(Integer.MAX_VALUE, 176));
 
         // 왼쪽: 기룡이(나) — 챕터 캐릭터
         myBubble = bubble("내가 이긴다! 💪", true);
@@ -238,7 +256,7 @@ final class HandCodingGamePanel extends GamePanelBase {
         CharacterView(boolean player) {
             this.player = player;
             setOpaque(false);
-            setPreferredSize(new Dimension(150, 130));
+            setPreferredSize(new Dimension(150, 70));
         }
 
         @Override
@@ -317,17 +335,52 @@ final class HandCodingGamePanel extends GamePanelBase {
         return card;
     }
 
+    /** 문제 글이 칸 높이 안에 다 들어가는 가장 큰 글씨(20~12)로 맞춘다. 스크롤이 없으므로 넘치지 않게 한다. */
+    private void fitProblemFont() {
+        java.awt.Container card = gameProblemArea.getParent();
+        if (card == null || gameProblemArea.getWidth() <= 0 || card.getHeight() <= 0) return;
+        int available = card.getHeight() - 70;   // 카드 제목 줄과 안쪽 여백
+        String signature = gameProblemArea.getWidth() + "x" + available + ":" + gameProblemArea.getText();
+        if (signature.equals(lastFitSignature)) return;
+        lastFitSignature = signature;
+        // 실제 상자의 크기·글꼴을 바꾸면 resize 이벤트가 다시 생겨 끝없이 도므로, 화면 밖의 측정용 상자로 잰다.
+        JTextArea probe = new JTextArea(gameProblemArea.getText());
+        probe.setLineWrap(true);
+        probe.setWrapStyleWord(true);
+        float chosen = 12f;
+        for (float size = 20f; size >= 12f; size -= 1f) {
+            probe.setFont(gameProblemArea.getFont().deriveFont(size));
+            probe.setSize(gameProblemArea.getWidth(), Short.MAX_VALUE);
+            if (probe.getPreferredSize().height <= available) {
+                chosen = size;
+                break;
+            }
+        }
+        if (gameProblemArea.getFont().getSize2D() != chosen)
+            gameProblemArea.setFont(gameProblemArea.getFont().deriveFont(chosen));
+    }
+
     /** 글래스 위에 올리는 투명 텍스트 영역(문제·결과용). */
     private JTextArea glassTextArea(boolean editable, boolean mono) {
-        JTextArea area = new JTextArea();
+        // 줄바꿈하는 JTextArea는 지금 폭을 그대로 선호 폭으로 돌려줘서, 창이 줄어도 함께 줄지 못하고 화면이 옆으로 넘친다.
+        // 폭은 배치가 정하게 하고 높이만 내용에 맞춘다.
+        JTextArea area = new JTextArea() {
+            @Override
+            public java.awt.Dimension getPreferredSize() {
+                java.awt.Dimension size = super.getPreferredSize();
+                size.width = Math.min(size.width, 240);
+                return size;
+            }
+        };
         area.setEditable(editable);
         area.setOpaque(false);
         area.setForeground(mono ? skin.codeInk() : skin.ink());
         area.setFont(mono
-                ? new Font(Font.MONOSPACED, Font.PLAIN, 13)
-                : new Font("Dialog", Font.PLAIN, 13));
+                ? new Font(Font.MONOSPACED, Font.PLAIN, 20)
+                : new Font("Dialog", Font.PLAIN, 20));
         area.setLineWrap(true);
         area.setWrapStyleWord(!mono);
+        area.setColumns(1);   // 글자가 커져도 내용 길이가 칸의 최소 폭을 밀어내 화면이 옆으로 넘치지 않게 한다.
         return area;
     }
 
@@ -361,7 +414,7 @@ final class HandCodingGamePanel extends GamePanelBase {
         field.setBackground(skin.codeBackground());
         field.setForeground(skin.codeInk());
         field.setCaretColor(skin.codeInk());
-        field.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 13));
+        field.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 20));
         field.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createLineBorder(skin.line()),
                 BorderFactory.createEmptyBorder(8, 10, 8, 10)));
@@ -539,6 +592,7 @@ final class HandCodingGamePanel extends GamePanelBase {
     private void updateGameScreen() {
         if (currentQuestion != null) {
             gameProblemArea.setText(currentQuestion.prompt());
+            javax.swing.SwingUtilities.invokeLater(this::fitProblemFont);
         }
 
         try {

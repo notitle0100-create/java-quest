@@ -328,7 +328,6 @@ public final class JavaQuestFrame extends JFrame {
             JPanel item = Theme.card();
             item.setLayout(new BorderLayout(12, 0));
             item.add(Theme.label("STAGE %02d · %s".formatted(mission.number(), mission.type().title()), 15, Theme.INK), BorderLayout.CENTER);
-            item.add(Theme.label(starText(service.stars(mission)), 18, Theme.YELLOW), BorderLayout.EAST);
             page.add(item);
             page.add(Box.createVerticalStrut(10));
         }
@@ -484,11 +483,6 @@ public final class JavaQuestFrame extends JFrame {
         }
         worldBanner.setWorld(selectedWorld);
         refreshNav();                                  // 현재 탭 표시 색이 월드 색을 따른다.
-    }
-
-    private String starText(int amount) {
-        return "★".repeat(Math.max(0, Math.min(3, amount)))
-                + "☆".repeat(3 - Math.max(0, Math.min(3, amount)));
     }
 
     private void leaveGame() {

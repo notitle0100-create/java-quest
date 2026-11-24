@@ -356,7 +356,10 @@ final class CosmosArt {
                 image = stale;                                         // 새 그림이 올 때까지 낡은 그림을 늘려 쓴다.
             }
         }
-        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        // 그림 크기가 화면 픽셀과 정확히 같으면 보간 없이 그대로 찍는다(매 프레임 보간하면 낙하 게임처럼 자주 그릴 때 매우 느리다).
+        boolean exact = image.getWidth() == (int) Math.round(w * sc) && image.getHeight() == (int) Math.round(h * sc);
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, exact
+                ? RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR : RenderingHints.VALUE_INTERPOLATION_BILINEAR);
         g.drawImage(image, 0, 0, w, h, null);
     }
 

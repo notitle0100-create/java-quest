@@ -42,7 +42,7 @@ final class GiryongPanel extends JPanel {
     }
 
     private final int stage;
-    private final double scale;
+    private double scale;
     private MascotAssets.Expression expression = MascotAssets.Expression.NEUTRAL;
     /** 오답 표정 뒤에 돌아갈 표정 (기본은 NEUTRAL) */
     private MascotAssets.Expression restExpression = MascotAssets.Expression.NEUTRAL;
@@ -119,6 +119,16 @@ final class GiryongPanel extends JPanel {
         } finally {
             g2.dispose();
         }
+    }
+
+    /** 창 크기에 맞춰 스프라이트 배율과 패널 크기를 바꾼다. */
+    void setScale(double value) {
+        scale = value;
+        double sizeScale = scale == FIT ? DEFAULT_SCALE : scale;
+        Dimension size = new Dimension((int) Math.round(450 * sizeScale), (int) Math.round(880 * sizeScale));
+        setPreferredSize(size);
+        setMinimumSize(size);
+        repaint();
     }
 
     private boolean drawSprite(Graphics2D g2) {
