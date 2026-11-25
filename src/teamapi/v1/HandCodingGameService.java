@@ -20,9 +20,11 @@ public class HandCodingGameService implements GameService {
         GameStatus status;
         List<Question> questions;
         int currentIndex;
-        int gauge;  // 게이지 (50~100)
+        int gauge;      // 내 HP (0~100)
+        int bossGauge;  // 보스 HP (정답 공격으로만 깎인다)
         int correctCount;
         int answeredCount;
+        boolean lastCorrect;  // 직전 제출이 정답이었는지(정답이면 재채점 막음)
         long startTime;
         long lastActivityTime;
         long questionStartTime;  // 현재 문제 시작 시간
@@ -38,6 +40,7 @@ public class HandCodingGameService implements GameService {
             this.status = GameStatus.PLAYING;
             this.currentIndex = 0;
             this.gauge = 50;
+            this.bossGauge = 50;
             this.correctCount = 0;
             this.answeredCount = 0;
             this.startTime = System.currentTimeMillis();
@@ -140,13 +143,13 @@ public class HandCodingGameService implements GameService {
 
     private synchronized boolean submitAnswerImpl(String gameId, String questionId, String userCode, String userInput) {
         GameSession session = getSession(gameId);
-        // ANSWERED 상태에서도 재제출 허용 (double-click 방지)
         if (session.status != GameStatus.PLAYING && session.status != GameStatus.ANSWERED) {
             throw new IllegalStateException("게임이 진행 중이지 않습니다");
         }
-        // 이미 ANSWERED 상태면 재제출 무시
-        if (session.status == GameStatus.ANSWERED) {
-            return false;  // 오류 대신 false 반환
+        // 이미 정답을 맞힌 상태면 중복 제출 무시(다음 문제로 넘어가야 함).
+        // 오답 뒤에는 코드를 고쳐 다시 도전할 수 있어야 하므로 재채점을 허용한다.
+        if (session.status == GameStatus.ANSWERED && session.lastCorrect) {
+            return true;
         }
 
         Question currentQuestion = getCurrentQuestion(gameId);
@@ -156,15 +159,18 @@ public class HandCodingGameService implements GameService {
 
         boolean isCorrect = executeAndVerify(gameId, currentQuestion, userCode, userInput);
 
-        // 대결: 정답이면 내 HP +20(태닝 -20), 오답이면 내 HP -10(태닝 +10)
+        // 대결: 정답이면 내 HP +25 & 보스 -25. 오답이면 내 HP -10 & 보스 +5.
         if (isCorrect) {
-            session.gauge = Math.min(100, session.gauge + 20);
+            session.gauge = Math.min(100, session.gauge + 25);
+            session.bossGauge = Math.max(0, session.bossGauge - 25);
             session.correctCount++;
         } else {
             session.gauge = Math.max(0, session.gauge - 10);
+            session.bossGauge = Math.min(100, session.bossGauge + 5);
         }
         session.answeredCount++;
 
+        session.lastCorrect = isCorrect;
         session.status = GameStatus.ANSWERED;
         session.lastActivityTime = System.currentTimeMillis();
         return isCorrect;
@@ -262,84 +268,67 @@ public class HandCodingGameService implements GameService {
         return result;
     }
 
+    /** 문제별 필수 조건(키워드) 검사. 모두 만족하면 null, 어기면 안내 메시지를 돌려준다. */
+    private String checkConditions(String questionId, String userCode) {
+        String noSpace = userCode.replaceAll("\\s+", "");
+        String lower = userCode.toLowerCase();
+        // 공통: 모든 문제는 public class Main 과 main 메소드를 포함한 전체 코드로 작성해야 한다.
+        if (!noSpace.contains("publicclassMain")) return "public class Main 으로 전체 코드를 작성해야 합니다.";
+        if (!noSpace.contains("publicstaticvoidmain")) return "public static void main(String[] args) 메소드가 있어야 합니다.";
+        switch (questionId) {
+            case "101":  // 지구 A: 1~10 짝수 합
+                if (!lower.contains("for")) return "반드시 for 문을 사용해야 합니다.";
+                if (!noSpace.contains("i%2==0")) return "짝수 판별은 i % 2 == 0 을 사용해야 합니다.";
+                if (!userCode.contains("sum")) return "합을 저장할 변수명은 sum 으로 해야 합니다.";
+                if (!noSpace.contains("System.out.println(sum)")) return "System.out.println(sum); 형태로 출력해야 합니다.";
+                return null;
+            case "102":  // 지구 B: 배열 최댓값
+                if (!lower.contains("for")) return "for 문으로 배열을 순회해야 합니다.";
+                if (lower.contains("math.max")) return "Math.max() 를 쓰지 말고 직접 비교해야 합니다.";
+                if (!userCode.contains("max")) return "최댓값을 저장할 변수명은 max 로 해야 합니다.";
+                if (!noSpace.contains("System.out.println(max)")) return "System.out.println(max); 형태로 출력해야 합니다.";
+                return null;
+            case "201":  // 달 A: Circle 넓이
+                if (!noSpace.contains("classCircle")) return "클래스 이름은 Circle 로 해야 합니다.";
+                if (!userCode.contains("radius")) return "반지름 필드명은 radius 로 해야 합니다.";
+                if (!userCode.contains("getArea")) return "넓이 메소드명은 getArea 로 해야 합니다.";
+                return null;
+            case "202":  // 달 B: Student 평균
+                if (!noSpace.contains("classStudent")) return "클래스 이름은 Student 로 해야 합니다.";
+                if (!userCode.contains("getAverage")) return "평균 메소드명은 getAverage 로 해야 합니다.";
+                return null;
+            case "301":  // 토성 A: Car has-a Engine
+                if (!noSpace.contains("classCar")) return "Car 클래스를 만들어야 합니다.";
+                if (!noSpace.contains("classEngine")) return "Engine 클래스를 만들어야 합니다.";
+                if (!userCode.contains("start")) return "start() 메소드가 있어야 합니다.";
+                return null;
+            case "302":  // 토성 B: Library-Book
+                if (!noSpace.contains("classLibrary")) return "Library 클래스를 만들어야 합니다.";
+                if (!noSpace.contains("classBook")) return "Book 클래스를 만들어야 합니다.";
+                return null;
+            case "401":  // 태양 A: Animal 상속
+                if (!lower.contains("extends")) return "extends 로 Animal 을 상속해야 합니다.";
+                if (!noSpace.contains("classDog")) return "Dog 클래스를 만들어야 합니다.";
+                if (!noSpace.contains("classCat")) return "Cat 클래스를 만들어야 합니다.";
+                if (!userCode.contains("sound")) return "sound() 메소드를 오버라이드해야 합니다.";
+                return null;
+            case "402":  // 태양 B: Shape 인터페이스
+                if (!lower.contains("interface")) return "Shape 인터페이스를 선언해야 합니다.";
+                if (!lower.contains("implements")) return "implements 로 Shape 를 구현해야 합니다.";
+                if (!userCode.contains("area")) return "area() 메소드를 구현해야 합니다.";
+                return null;
+            default:
+                return null;
+        }
+    }
+
     private boolean executeAndVerify(String gameId, Question question, String userCode, String userInput) {
         try {
-            // 문제 101: for 문, sum 변수, System.out.println(sum) 형태 검증
-            if (question.questionId().equals("101")) {
-                String upperCode = userCode.toUpperCase();
-                String noSpaceCode = userCode.replaceAll("\\s+", "");  // 모든 공백 제거
-
-                // 1. for 문 사용 확인
-                if (!upperCode.contains("FOR")) {
-                    saveExplanation(gameId, question.questionId(),
-                        "❌ 오답\n반드시 for 문을 사용해야 합니다");
-                    return false;
-                }
-
-                // 2. sum 변수 사용 확인
-                if (!userCode.contains("sum")) {
-                    saveExplanation(gameId, question.questionId(),
-                        "❌ 오답\n합을 저장할 변수명은 sum으로 해야 합니다");
-                    return false;
-                }
-
-                // 3. System.out.println(sum); 형태 확인 (공백 무시)
-                if (!noSpaceCode.contains("System.out.println(sum)")) {
-                    saveExplanation(gameId, question.questionId(),
-                        "❌ 오답\n반드시 System.out.println(sum); 형태로 출력해야 합니다");
-                    return false;
-                }
-            }
-
-            // 문제 103: Scanner, for 문 필수 & StringBuilder 금지
-            if (question.questionId().equals("103")) {
-                String upperCode = userCode.toUpperCase();
-                if (!upperCode.contains("SCANNER")) {
-                    saveExplanation(gameId, question.questionId(),
-                        "❌ 오답\nScanner를 사용해야 합니다");
-                    return false;
-                }
-                if (!upperCode.contains("FOR")) {
-                    saveExplanation(gameId, question.questionId(),
-                        "❌ 오답\n반복문(for)을 사용해야 합니다");
-                    return false;
-                }
-                if (upperCode.contains("STRINGBUILDER")) {
-                    saveExplanation(gameId, question.questionId(),
-                        "❌ 오답\nStringBuilder를 사용하면 안 됩니다");
-                    return false;
-                }
-                // 코드 검증만 통과했으면 정답
-                saveExplanation(gameId, question.questionId(),
-                    "✅ 정답입니다!\nScanner, for 루프, StringBuilder 금지 조건을 모두 만족합니다.");
-                return true;
-            }
-
-            // 문제 104: extends, super, Scanner 입력 필수 (코드 검증)
-            if (question.questionId().equals("104")) {
-                String lowerCode = userCode.toLowerCase();
-                if (!lowerCode.contains("extends")) {
-                    saveExplanation(gameId, question.questionId(),
-                        "❌ 오답\nextends 키워드를 사용하여 상속해야 합니다");
-                    return false;
-                }
-                if (!lowerCode.contains("super(")) {
-                    saveExplanation(gameId, question.questionId(),
-                        "❌ 오답\nsuper()를 사용하여 부모 생성자를 호출해야 합니다");
-                    return false;
-                }
-                if (!lowerCode.contains("scanner")) {
-                    saveExplanation(gameId, question.questionId(),
-                        "❌ 오답\nScanner를 사용해야 합니다");
-                    return false;
-                }
-                if (!lowerCode.contains("nextline()")) {
-                    saveExplanation(gameId, question.questionId(),
-                        "❌ 오답\nScanner.nextLine()을 사용하여 입력받아야 합니다");
-                    return false;
-                }
-                // 사용자 입력과 무관하게 예시 입력 "buddy"로 실행해 출력을 검증한다
-                userInput = "buddy";
+            // 문제별 필수 조건(키워드)을 먼저 확인한다. 하나라도 어기면 바로 오답.
+            String conditionError = checkConditions(question.questionId(), userCode);
+            if (conditionError != null) {
+                saveExplanation(gameId, question.questionId(), "❌ 오답\n" + conditionError);
+                return false;
             }
 
             // Scanner 입력을 쓰는데 입력칸이 비면 nextLine()에서 멈춰 타임아웃 → 미리 안내
@@ -351,18 +340,19 @@ public class HandCodingGameService implements GameService {
                 return false;
             }
 
-            String className = "UserCode_" + gameId.replace("-", "");
+            // 유저가 public class Main 을 포함한 전체 코드를 쓰므로 그대로 Main.java 로 컴파일한다.
+            // 게임별 폴더를 써서 Main.java 파일명이 동시 제출 간 충돌하지 않게 한다.
             Path tempDir = Paths.get(TEMP_DIR).toAbsolutePath();
-            Path javaPath = tempDir.resolve(className + ".java");
+            Path gameDir = tempDir.resolve("g" + gameId.replace("-", ""));
+            Files.createDirectories(gameDir);
+            Path javaPath = gameDir.resolve("Main.java");
 
-            String wrappedCode = wrapUserCode(className, userCode);
-
-            Files.write(javaPath, wrappedCode.getBytes());
+            Files.write(javaPath, userCode.getBytes());
 
             ProcessBuilder compileBuilder = new ProcessBuilder(
                 "javac", "-encoding", "UTF-8", javaPath.toString()
             );
-            compileBuilder.directory(tempDir.toFile());
+            compileBuilder.directory(gameDir.toFile());
 
             Process compileProcess = compileBuilder.start();
             if (!compileProcess.waitFor(COMPILE_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
@@ -380,9 +370,9 @@ public class HandCodingGameService implements GameService {
             }
 
             ProcessBuilder runBuilder = new ProcessBuilder(
-                "java", "-cp", tempDir.toString(), className
+                "java", "-cp", gameDir.toString(), "Main"
             );
-            runBuilder.directory(tempDir.toFile());
+            runBuilder.directory(gameDir.toFile());
             runBuilder.redirectErrorStream(true);
 
             Process runProcess = runBuilder.start();
@@ -454,8 +444,10 @@ public class HandCodingGameService implements GameService {
                 continue;
             }
 
-            // 클래스 정의 시작 감지
-            if (trimmed.startsWith("class ") || trimmed.startsWith("public class ")) {
+            // 클래스/인터페이스/추상클래스/열거형 정의 시작 감지
+            if (trimmed.startsWith("class ") || trimmed.startsWith("public class ")
+                    || trimmed.startsWith("interface ") || trimmed.startsWith("abstract class ")
+                    || trimmed.startsWith("enum ")) {
                 inClassDefinition = true;
                 braceDepth = 0;
             }
@@ -568,7 +560,8 @@ public class HandCodingGameService implements GameService {
     public void applySkipPenalty(String gameId) {
         GameSession session = getSession(gameId);
         if (session.status == GameStatus.PLAYING || session.status == GameStatus.ANSWERED) {
-            session.gauge = Math.max(0, session.gauge - 15);
+            session.gauge = Math.max(0, session.gauge - 15);     // 내 HP -15
+            session.bossGauge = Math.min(100, session.bossGauge + 15);  // 보스 HP +15
         }
     }
 
@@ -578,45 +571,52 @@ public class HandCodingGameService implements GameService {
         return session.getQuestionTimeRemaining();
     }
 
-    // 현재 게이지 값 조회
+    // 현재 내 HP 조회
     public int getSessionGauge(String gameId) {
         GameSession session = getSession(gameId);
         return session.gauge;
     }
 
-    public String compileAndExecute(String userCode, String userInput) throws Exception {
-        String className = "TempCode_" + System.currentTimeMillis();
-        Path tempDir = Paths.get(TEMP_DIR).toAbsolutePath();
-        Path javaPath = tempDir.resolve(className + ".java");
+    // 현재 보스 HP 조회
+    public int getSessionBossGauge(String gameId) {
+        GameSession session = getSession(gameId);
+        return session.bossGauge;
+    }
 
-        String wrappedCode = wrapUserCode(className, userCode);
-        Files.write(javaPath, wrappedCode.getBytes());
+    public String compileAndExecute(String userCode) throws Exception {
+        return compileAndExecute(userCode, "");
+    }
+
+    /** 컴파일 버튼: 유저가 쓴 전체 코드(public class Main)를 그대로 컴파일·실행해 출력을 돌려준다. */
+    public String compileAndExecute(String userCode, String userInput) throws Exception {
+        Path tempDir = Paths.get(TEMP_DIR).toAbsolutePath();
+        Path runDir = tempDir.resolve("run" + System.currentTimeMillis());
+        Files.createDirectories(runDir);
+        Path javaPath = runDir.resolve("Main.java");
+        Files.write(javaPath, userCode.getBytes());
 
         ProcessBuilder compileBuilder = new ProcessBuilder(
             "javac", "-encoding", "UTF-8", javaPath.toString()
         );
-        compileBuilder.directory(tempDir.toFile());
+        compileBuilder.directory(runDir.toFile());
 
         Process compileProcess = compileBuilder.start();
         if (!compileProcess.waitFor(COMPILE_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
             compileProcess.destroyForcibly();
             throw new Exception("컴파일 타임아웃");
         }
-
         if (compileProcess.exitValue() != 0) {
             throw new Exception(readError(compileProcess));
         }
 
         ProcessBuilder runBuilder = new ProcessBuilder(
-            "java", "-cp", tempDir.toString(), className
+            "java", "-cp", runDir.toString(), "Main"
         );
-        runBuilder.directory(tempDir.toFile());
+        runBuilder.directory(runDir.toFile());
 
         Process runProcess = runBuilder.start();
-
-        // userInput을 stdin으로 제공
-        if (!userInput.isEmpty()) {
-            try (OutputStream os = runProcess.getOutputStream()) {
+        try (OutputStream os = runProcess.getOutputStream()) {
+            if (!userInput.isEmpty()) {
                 os.write((userInput + "\n").getBytes());
                 os.flush();
             }
@@ -626,68 +626,11 @@ public class HandCodingGameService implements GameService {
             runProcess.destroyForcibly();
             return "타임아웃: 무한 루프 의심";
         }
-
         if (runProcess.exitValue() != 0) {
             return "실행 오류:\n" + readError(runProcess);
         }
 
         String output = readOutput(runProcess);
-        try {
-            Files.deleteIfExists(javaPath);
-            Files.deleteIfExists(tempDir.resolve(className + ".class"));
-        } catch (IOException e) {
-            // 삭제 실패는 무시
-        }
-
-        return output.isEmpty() ? "(출력 없음)" : output;
-    }
-
-    public String compileAndExecute(String userCode) throws Exception {
-        String className = "TempCode_" + System.currentTimeMillis();
-        Path tempDir = Paths.get(TEMP_DIR).toAbsolutePath();
-        Path javaPath = tempDir.resolve(className + ".java");
-
-        String wrappedCode = wrapUserCode(className, userCode);
-        Files.write(javaPath, wrappedCode.getBytes());
-
-        ProcessBuilder compileBuilder = new ProcessBuilder(
-            "javac", "-encoding", "UTF-8", javaPath.toString()
-        );
-        compileBuilder.directory(tempDir.toFile());
-
-        Process compileProcess = compileBuilder.start();
-        if (!compileProcess.waitFor(COMPILE_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
-            compileProcess.destroyForcibly();
-            throw new Exception("컴파일 타임아웃");
-        }
-
-        if (compileProcess.exitValue() != 0) {
-            throw new Exception(readError(compileProcess));
-        }
-
-        ProcessBuilder runBuilder = new ProcessBuilder(
-            "java", "-cp", tempDir.toString(), className
-        );
-        runBuilder.directory(tempDir.toFile());
-
-        Process runProcess = runBuilder.start();
-        if (!runProcess.waitFor(COMPILE_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
-            runProcess.destroyForcibly();
-            return "타임아웃: 무한 루프 의심";
-        }
-
-        if (runProcess.exitValue() != 0) {
-            return "실행 오류:\n" + readError(runProcess);
-        }
-
-        String output = readOutput(runProcess);
-        try {
-            Files.deleteIfExists(javaPath);
-            Files.deleteIfExists(tempDir.resolve(className + ".class"));
-        } catch (IOException e) {
-            // 삭제 실패는 무시
-        }
-
         return output.isEmpty() ? "(출력 없음)" : output;
     }
 

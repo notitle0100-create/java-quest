@@ -1,0 +1,131 @@
+
+
+[챕터 1 · 지구]
+
+--- 101. 1~10 짝수 합 (출력: 30) ---
+public class Main {
+    public static void main(String[] args) {
+        int sum = 0;
+        for (int i = 1; i <= 10; i++) {
+            if (i % 2 == 0) sum += i;
+        }
+        System.out.println(sum);
+    }
+}
+
+
+
+--- 102. 배열 최댓값 (출력: 9) ---
+public class Main {
+    public static void main(String[] args) {
+        int[] arr = {5, 3, 8, 1, 9};
+        int max = arr[0];
+        for (int i = 0; i < arr.length; i++) {
+            if (arr[i] > max) max = arr[i];
+        }
+        System.out.println(max);
+    }
+}
+
+
+[챕터 2 · 달]
+
+--- 201. Circle 넓이 (출력: 78.5) ---
+public class Main {
+    public static void main(String[] args) {
+        Circle c = new Circle();
+        c.radius = 5;
+        System.out.println(c.getArea());
+    }
+}
+class Circle {
+    double radius;
+    double getArea() { return 3.14 * radius * radius; }
+}
+
+--- 202. Student 평균 (출력: 80.0) ---
+public class Main {
+    public static void main(String[] args) {
+        Student s = new Student();
+        s.kor = 90; s.eng = 80; s.math = 70;
+        System.out.println(s.getAverage());
+    }
+}
+class Student {
+    int kor, eng, math;
+    double getAverage() { return (kor + eng + math) / 3.0; }
+}
+
+
+[챕터 3 · 토성]
+
+--- 301. Car has-a Engine (출력: 엔진 시동 ON) ---
+public class Main {
+    public static void main(String[] args) {
+        Car car = new Car();
+        car.start();
+    }
+}
+class Engine {
+    void start() { System.out.println("엔진 시동 ON"); }
+}
+class Car {
+    Engine engine = new Engine();
+    void start() { engine.start(); }
+}
+
+--- 302. Library-Book (출력: Java / Python) ---
+public class Main {
+    public static void main(String[] args) {
+        Library lib = new Library();
+        lib.books = new Book[]{ new Book("Java"), new Book("Python") };
+        lib.printAll();
+    }
+}
+class Book {
+    String title;
+    Book(String t) { title = t; }
+}
+class Library {
+    Book[] books;
+    void printAll() {
+        for (Book b : books) System.out.println(b.title);
+    }
+}
+
+
+[챕터 4 · 태양]
+
+--- 401. Animal 상속 (출력: 멍멍 / 야옹) ---
+public class Main {
+    public static void main(String[] args) {
+        new Dog().sound();
+        new Cat().sound();
+    }
+}
+class Animal {
+    void sound() {}
+}
+class Dog extends Animal {
+    void sound() { System.out.println("멍멍"); }
+}
+class Cat extends Animal {
+    void sound() { System.out.println("야옹"); }
+}
+
+--- 402. Shape 인터페이스 (출력: 20.0 / 12.0) ---
+public class Main {
+    public static void main(String[] args) {
+        System.out.println(new Rectangle().area());
+        System.out.println(new Triangle().area());
+    }
+}
+interface Shape {
+    double area();
+}
+class Rectangle implements Shape {
+    public double area() { return 4 * 5; }
+}
+class Triangle implements Shape {
+    public double area() { return 0.5 * 6 * 4; }
+}

@@ -98,6 +98,17 @@ abstract class GamePanelBase extends JPanel {
         frame.showChapter(mission.chapterNumber());
     }
 
+    /** 점수 팝업 없이 완료 처리(진행도만 저장). 보스전처럼 자체 승패 화면을 쓰는 게임용. */
+    protected void completeSilently(int score, int stars) {
+        if (finished) {
+            return;
+        }
+        finished = true;
+        stopGame();
+        service.complete(mission, score, stars);
+        frame.showChapter(mission.chapterNumber());
+    }
+
     protected void completeWithChallenge(int score, int stars, boolean wasChallenge) {
         if (finished) {
             return;

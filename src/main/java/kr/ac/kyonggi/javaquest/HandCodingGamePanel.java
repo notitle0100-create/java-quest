@@ -25,6 +25,14 @@ import javax.swing.plaf.basic.BasicProgressBarUI;
 import teamapi.v1.*;
 
 final class HandCodingGamePanel extends GamePanelBase {
+    /** 전체 코드 작성용 기본 틀. 학생은 main 안과 클래스들을 채운다. */
+    private static final String MAIN_TEMPLATE =
+            "public class Main {\n"
+            + "    public static void main(String[] args) {\n"
+            + "        \n"
+            + "    }\n"
+            + "}\n";
+
     private GameService gameService;
     private String currentGameId;
     private Question currentQuestion;
@@ -101,7 +109,7 @@ final class HandCodingGamePanel extends GamePanelBase {
         gameProblemArea = glassTextArea(false, false);
         columns.add(sectionCard("📌 문제", gameProblemArea));
 
-        gameCodeArea = codeArea("", true);
+        gameCodeArea = codeArea(MAIN_TEMPLATE, true);
         gameCodeArea.setLineWrap(true);
         gameInputField = new JTextField();
         styleInputField(gameInputField);
@@ -124,7 +132,7 @@ final class HandCodingGamePanel extends GamePanelBase {
         gameNextButton = filledButton("다음 ▶", false);
         gameNextButton.setEnabled(false);
         gameMessageLabel = new JLabel("");
-        gameMessageLabel.setFont(new Font("Dialog", Font.BOLD, 13));
+        gameMessageLabel.setFont(new Font("Dialog", Font.BOLD, 16));
         gameMessageLabel.setForeground(skin.ink());
         buttons.add(gameCompileButton);
         buttons.add(gameSubmitButton);
@@ -147,7 +155,7 @@ final class HandCodingGamePanel extends GamePanelBase {
     }
 
     private static final Color PLAYER_HP = new Color(90, 160, 240);
-    private static final Color BOSS_HP = new Color(255, 122, 168);
+    private static final Color BOSS_HP = new Color(214, 40, 56);
 
     /** 대결 밴드: 기룡이(나) vs 태닝기룡이(보스). HP는 게이지를 거울로 쓴다(내 HP + 태닝 HP = 100). */
     private JPanel battleBand() {
@@ -194,7 +202,7 @@ final class HandCodingGamePanel extends GamePanelBase {
         JPanel bottom = new JPanel(new BorderLayout(0, 3));
         bottom.setOpaque(false);
         JLabel nameLabel = new JLabel(name, SwingConstants.CENTER);
-        nameLabel.setFont(new Font("Dialog", Font.BOLD, 13));
+        nameLabel.setFont(new Font("Dialog", Font.BOLD, 16));
         nameLabel.setForeground(hpColor);
         JPanel barRow = new JPanel(new BorderLayout(6, 0));
         barRow.setOpaque(false);
@@ -219,14 +227,14 @@ final class HandCodingGamePanel extends GamePanelBase {
 
     private JLabel hpLabel() {
         JLabel label = new JLabel("50");
-        label.setFont(new Font("Dialog", Font.BOLD, 12));
+        label.setFont(new Font("Dialog", Font.BOLD, 15));
         label.setForeground(skin.ink());
         return label;
     }
 
     private JLabel bubble(String text, boolean me) {
         JLabel label = new JLabel(text, SwingConstants.CENTER);
-        label.setFont(new Font("Dialog", Font.BOLD, 13));
+        label.setFont(new Font("Dialog", Font.BOLD, 16));
         label.setForeground(skin.ink());
         return label;
     }
@@ -298,7 +306,7 @@ final class HandCodingGamePanel extends GamePanelBase {
         JPanel row = new JPanel(new BorderLayout(10, 0));
         row.setOpaque(false);
         JLabel label = new JLabel("⌨ 입력값");
-        label.setFont(new Font("Dialog", Font.BOLD, 13));
+        label.setFont(new Font("Dialog", Font.BOLD, 16));
         label.setForeground(skin.accent());
         row.add(label, BorderLayout.WEST);
         row.add(gameInputField, BorderLayout.CENTER);
@@ -310,7 +318,7 @@ final class HandCodingGamePanel extends GamePanelBase {
         JPanel card = panelCard();
         card.setLayout(new BorderLayout(0, 10));
         JLabel label = new JLabel(title);
-        label.setFont(new Font("Dialog", Font.BOLD, 14));
+        label.setFont(new Font("Dialog", Font.BOLD, 17));
         label.setForeground(skin.ink());
         card.add(label, BorderLayout.NORTH);
         card.add(body, BorderLayout.CENTER);
@@ -324,8 +332,8 @@ final class HandCodingGamePanel extends GamePanelBase {
         area.setOpaque(false);
         area.setForeground(mono ? skin.codeInk() : skin.ink());
         area.setFont(mono
-                ? new Font(Font.MONOSPACED, Font.PLAIN, 13)
-                : new Font("Dialog", Font.PLAIN, 13));
+                ? new Font(Font.MONOSPACED, Font.PLAIN, 15)
+                : new Font("Dialog", Font.PLAIN, 16));
         area.setLineWrap(true);
         area.setWrapStyleWord(!mono);
         return area;
@@ -361,7 +369,7 @@ final class HandCodingGamePanel extends GamePanelBase {
         field.setBackground(skin.codeBackground());
         field.setForeground(skin.codeInk());
         field.setCaretColor(skin.codeInk());
-        field.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 13));
+        field.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 15));
         field.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createLineBorder(skin.line()),
                 BorderFactory.createEmptyBorder(8, 10, 8, 10)));
@@ -369,7 +377,7 @@ final class HandCodingGamePanel extends GamePanelBase {
 
     private void startGame() {
         try {
-            Game game = gameService.startGame("player", 1);
+            Game game = gameService.startGame("player", mission.chapterNumber());
             currentGameId = game.gameId();
             currentQuestion = gameService.getCurrentQuestion(currentGameId);
             updateGameScreen();
@@ -463,7 +471,7 @@ final class HandCodingGamePanel extends GamePanelBase {
                     bossHurt = isCorrect;   // 정답이면 태닝기룡이 울상
 
                     if (isCorrect) {
-                        gameMessageLabel.setText("⚔ 정답! 태닝기룡이에게 공격 (+20)");
+                        gameMessageLabel.setText("⚔ 정답! 태닝기룡이에게 공격 (+25)");
                         gameMessageLabel.setForeground(skin.success());
                         myBubble.setText("받아라! ⚔");
                         bossBubble.setText("크윽…! 😣");
@@ -475,7 +483,7 @@ final class HandCodingGamePanel extends GamePanelBase {
                         gameMessageLabel.setForeground(skin.danger());
                         myBubble.setText("윽…! 😵");
                         bossBubble.setText("하하, 약한데? 😏");
-                        gameNextButton.setText("⏭ 건너뛰기");
+                        gameNextButton.setText("⏭ 건너뛰기 (-15)");
                         gameNextButton.setEnabled(true);
                         gameSubmitButton.setEnabled(true);
                     }
@@ -484,7 +492,7 @@ final class HandCodingGamePanel extends GamePanelBase {
                     bossView.repaint();
 
                     int myHp = ((HandCodingGameService) gameService).getSessionGauge(currentGameId);
-                    if (myHp <= 0) {   // 내 HP 0 → 즉시 패배
+                    if (myHp <= 0) {     // 내 HP 0 → 즉시 패배
                         finishBattle(false);
                         return;
                     }
@@ -514,13 +522,13 @@ final class HandCodingGamePanel extends GamePanelBase {
             }
 
             Question nextQuestion = gameService.nextQuestion(currentGameId);
-            if (nextQuestion == null) {   // 문제 다 풀었으면 HP 비교 (동점=50이면 내 승리)
-                int myHp = ((HandCodingGameService) gameService).getSessionGauge(currentGameId);
-                finishBattle(myHp >= 50);
+            if (nextQuestion == null) {   // 문제를 다 풀면 내 HP가 보스 HP 이상(동점 포함)이면 승리
+                HandCodingGameService svc = (HandCodingGameService) gameService;
+                finishBattle(svc.getSessionGauge(currentGameId) >= svc.getSessionBossGauge(currentGameId));
             } else {
                 currentQuestion = nextQuestion;
                 updateGameScreen();
-                gameCodeArea.setText("");
+                gameCodeArea.setText(MAIN_TEMPLATE);
                 gameInputField.setText("");
                 gameMessageLabel.setText("");
                 myBubble.setText("가자! 💪");
@@ -542,8 +550,8 @@ final class HandCodingGamePanel extends GamePanelBase {
         }
 
         try {
-            int myHp = gameService.getGame(currentGameId).currentScore();
-            int bossHp = 100 - myHp;
+            int myHp = ((HandCodingGameService) gameService).getSessionGauge(currentGameId);
+            int bossHp = ((HandCodingGameService) gameService).getSessionBossGauge(currentGameId);
             myHpBar.setValue(myHp);
             bossHpBar.setValue(bossHp);
             myHpLabel.setText(String.valueOf(myHp));
@@ -553,11 +561,11 @@ final class HandCodingGamePanel extends GamePanelBase {
         }
     }
 
-    /** 대결 종료: 내 HP가 태닝보다 높으면(또는 같으면) 승리. */
+    /** 대결 종료: 내 HP가 태닝보다 높으면(또는 같으면) 승리. 승패 메시지만 띄우고 점수 팝업은 생략. */
     private void finishBattle(boolean win) {
         JOptionPane.showMessageDialog(this,
                 win ? "🎉 승리! 태닝기룡이를 물리쳤어요!" : "😢 패배… 태닝기룡이에게 졌어요.",
                 win ? "승리" : "패배", JOptionPane.INFORMATION_MESSAGE);
-        complete(win ? 1000 : 100, win ? 3 : 1);
+        completeSilently(win ? 1000 : 100, win ? 3 : 1);
     }
 }
