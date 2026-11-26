@@ -358,6 +358,11 @@ public final class JavaQuestFrame extends JFrame {
         return matchingGames;
     }
 
+    /** 데모 모드 여부. 데모 플레이는 실제 진행도(해금/별)를 저장하지 않는다. */
+    boolean isDemoMode() {
+        return demo.on;
+    }
+
     void showGame(Mission mission) {
         showGame(mission, false);
     }

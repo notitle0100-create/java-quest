@@ -130,10 +130,9 @@ final class HandCodingGamePanel extends GamePanelBase {
         buttons.setOpaque(false);
         buttons.setAlignmentX(Component.CENTER_ALIGNMENT);
         buttons.setMaximumSize(new Dimension(Integer.MAX_VALUE, 54));
-        gameCompileButton = skin.ghostButton("🔨 컴파일");
+        // 세 버튼 모두 스킨 색을 따르는 같은 filled 스타일. 정답 확인만 accent 테두리로 강조.
+        gameCompileButton = filledButton("🔨 컴파일", false);
         gameSubmitButton = filledButton("✓ 정답 확인", true);
-        gameSubmitButton.setBackground(new Color(79, 174, 114));   // 통합 톤: 제출은 초록 CTA
-        gameSubmitButton.setForeground(new Color(7, 49, 29));
         gameNextButton = filledButton("다음 ▶", false);
         gameNextButton.setEnabled(false);
         gameMessageLabel = new JLabel("");
@@ -422,13 +421,13 @@ final class HandCodingGamePanel extends GamePanelBase {
     /** 채워진 버튼. Theme.button(BasicButtonUI) 기반이라 모든 OS/챕터에서 배경·글자색이 칠해진다. */
     private JButton filledButton(String text, boolean primary) {
         JButton button = Theme.button(text);
-        button.setBackground(skin.cardBack());
-        button.setForeground(skin.cardBackInk());
-        // 비활성일 때 Swing 기본은 배경색 기준으로 어둡게 칠하므로, 밝은 글자색을 직접 지정
+        button.setBackground(skin.accent());                 // 밝은 accent 바탕(챕터별 밝은 색)
+        button.setForeground(new Color(12, 22, 48));          // 어두운 글자로 또렷하게
+        // 비활성일 때만 글자를 살짝 흐리게. 활성은 어두운 글자로 밝은 바탕 위에서 선명.
         button.setUI(new BasicButtonUI() {
             @Override
             protected void paintText(Graphics g, AbstractButton b, Rectangle textRect, String txt) {
-                g.setColor(b.getModel().isEnabled() ? b.getForeground() : skin.cardBackInk());
+                g.setColor(b.getModel().isEnabled() ? b.getForeground() : new Color(12, 22, 48, 110));
                 g.setFont(b.getFont());
                 FontMetrics fm = g.getFontMetrics();
                 g.drawString(txt, textRect.x, textRect.y + fm.getAscent());
@@ -437,7 +436,7 @@ final class HandCodingGamePanel extends GamePanelBase {
         if (primary) {
             button.setBorderPainted(true);
             button.setBorder(BorderFactory.createCompoundBorder(
-                    BorderFactory.createLineBorder(skin.accent(), 2),
+                    BorderFactory.createLineBorder(skin.ink(), 2),   // 흰빛 테두리로 강조
                     BorderFactory.createEmptyBorder(9, 18, 9, 18)));
         } else {
             button.setBorder(BorderFactory.createEmptyBorder(11, 18, 11, 18));
@@ -646,6 +645,11 @@ final class HandCodingGamePanel extends GamePanelBase {
         JOptionPane.showMessageDialog(this,
                 win ? "🎉 승리! 태닝기룡이를 물리쳤어요!" : "😢 패배… 태닝기룡이에게 졌어요.",
                 win ? "승리" : "패배", JOptionPane.INFORMATION_MESSAGE);
-        completeSilently(win ? 1000 : 100, win ? 3 : 1);
+        // 승리만 클리어로 기록(별 3). 패배는 기록하지 않아 해당 스테이지가 열리지 않는다.
+        if (win) {
+            completeSilently(1000, 3);
+        } else {
+            exitWithoutRecording();
+        }
     }
 }

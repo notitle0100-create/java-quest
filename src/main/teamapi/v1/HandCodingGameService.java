@@ -281,12 +281,16 @@ public class HandCodingGameService implements GameService {
                 if (!noSpace.contains("i%2==0")) return "짝수 판별은 i % 2 == 0 을 사용해야 합니다.";
                 if (!userCode.contains("sum")) return "합을 저장할 변수명은 sum 으로 해야 합니다.";
                 if (!noSpace.contains("System.out.println(sum)")) return "System.out.println(sum); 형태로 출력해야 합니다.";
+                // 정답값 30은 반복문으로 계산되어야 하며, 코드에 리터럴로 쓰면 하드코딩이다(정상 풀이엔 30이 없음).
+                if (noSpace.contains("30")) return "정답 값(30)을 코드에 직접 쓰지 말고 반복문으로 계산해야 합니다.";
                 return null;
             case "102":  // 지구 B: 배열 최댓값
                 if (!lower.contains("for")) return "for 문으로 배열을 순회해야 합니다.";
                 if (lower.contains("math.max")) return "Math.max() 를 쓰지 말고 직접 비교해야 합니다.";
                 if (!userCode.contains("max")) return "최댓값을 저장할 변수명은 max 로 해야 합니다.";
                 if (!noSpace.contains("System.out.println(max)")) return "System.out.println(max); 형태로 출력해야 합니다.";
+                // 배열에 9가 들어있어 리터럴 9 전체는 막을 수 없으므로, max에 정답을 직접 대입하는 것만 막는다.
+                if (noSpace.contains("max=9")) return "정답 값(9)을 max 에 직접 대입하지 말고 배열을 순회해 찾아야 합니다.";
                 return null;
             case "201":  // 달 A: Circle 넓이
                 if (!noSpace.contains("classCircle")) return "클래스 이름은 Circle 로 해야 합니다.";

@@ -219,7 +219,7 @@ abstract class GamePanelBase extends JPanel {
         }
         finished = true;
         stopGame();
-        service.complete(mission, score, stars);
+        if (!frame.isDemoMode()) service.complete(mission, score, stars);
         JOptionPane.showMessageDialog(frame,
                 "미션 완료!\n점수 " + score + "점을 얻었어요.",
                 "기룡이의 축하", JOptionPane.INFORMATION_MESSAGE);
@@ -233,7 +233,17 @@ abstract class GamePanelBase extends JPanel {
         }
         finished = true;
         stopGame();
-        service.complete(mission, score, stars);
+        if (!frame.isDemoMode()) service.complete(mission, score, stars);
+        frame.showChapter(mission.chapterNumber());
+    }
+
+    /** 진행도 기록 없이(= 해금/별 없이) 챕터 화면으로만 복귀. 보스전 패배처럼 "클리어 아님"에 쓴다. */
+    protected void exitWithoutRecording() {
+        if (finished) {
+            return;
+        }
+        finished = true;
+        stopGame();
         frame.showChapter(mission.chapterNumber());
     }
 
@@ -243,7 +253,7 @@ abstract class GamePanelBase extends JPanel {
         }
         finished = true;
         stopGame();
-        service.complete(mission, score, stars);
+        if (!frame.isDemoMode()) service.complete(mission, score, stars);
         String[] options = wasChallenge
                 ? new String[]{"홈으로 가기", "도전 다시 하기"}
                 : new String[]{"홈으로 가기", "도전 단계 도전하기"};
