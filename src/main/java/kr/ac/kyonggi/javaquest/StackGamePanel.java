@@ -32,7 +32,7 @@ final class StackGamePanel extends GamePanelBase {
         List<String> shuffled = new ArrayList<>(answer);
         Collections.shuffle(shuffled);
         shuffled.forEach(availableModel::addElement);
-        addGameHeader("아래 블록을 올바른 순서로 쌓아 코드를 완성하세요. 한 줄씩 조립해 봐요.");
+        addGameHeader();
 
         JPanel game = panelCard();
         game.setLayout(new BorderLayout(16, 16));

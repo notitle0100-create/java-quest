@@ -30,8 +30,8 @@ final class LoginPanel extends JPanel {
     private static final Color INK = new Color(245, 246, 255);
     private static final Color MUTED = new Color(178, 187, 218);
     private static final Color LINE = new Color(151, 164, 214, 140);
-    private static final Color GREEN = JourneyMapPanel.BOX[2][0];
-    private static final Color PURPLE = JourneyMapPanel.BOX[0][0];
+    private static final Color GREEN = new Color(16, 150, 160);
+    private static final Color PURPLE = new Color(116, 88, 224);
     private static final Color GOLD = new Color(255, 205, 96);
     private static final Color SELECT = new Color(255, 64, 160);
 
@@ -79,7 +79,7 @@ final class LoginPanel extends JPanel {
     }
 
     private JPanel loginCard() {
-        GlassCard card = new GlassCard(JourneyMapPanel.BOX[0][1]);
+        GlassCard card = new GlassCard(new Color(78, 58, 168));
         card.add(tag("WELCOME BACK", GOLD));
         card.add(heading("로그인"));
         card.add(sub("탐험가 아이디로 로그인하고 모험을 이어가세요."));
@@ -98,7 +98,7 @@ final class LoginPanel extends JPanel {
     }
 
     private JPanel signupCard() {
-        GlassCard card = new GlassCard(JourneyMapPanel.BOX[2][1]);
+        GlassCard card = new GlassCard(new Color(8, 104, 116));
         card.add(tag("NEW EXPLORER", GOLD));
         card.add(heading("회원가입"));
         card.add(sub("새 탐험가 계정을 만들어 진행도를 저장하세요."));

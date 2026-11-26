@@ -39,7 +39,7 @@ final class CatchGamePanel extends GamePanelBase {
     private final List<String> answers;
     private final GiryongPanel mascot = new GiryongPanel(mission, MASCOT_SCALE);
     private final CatchArena arena;
-    private final JLabel feedbackLabel = Theme.label("← → 방향키로 움직여 정답 코드를 순서대로 담으세요.", 14, skin.muted());
+    private final JLabel feedbackLabel = Theme.label("← → 방향키로 움직여 정답 코드를 순서대로 담으세요.", 18, skin.muted());
     private final Timer gameTimer;
     private int targetIndex;
     private int hearts = STARTING_HEARTS;
@@ -55,7 +55,7 @@ final class CatchGamePanel extends GamePanelBase {
         arenaHeight = Math.max(340, frame.getHeight() - 232);
         answers = codeLines(mission.chapterNumber(), challenge);
         arena = new CatchArena();
-        addGameHeader("기룡이를 좌우로 움직여 정답 Java 코드 줄을 순서대로 담으세요. 오답은 피해야 해요.");
+        addGameHeader();
 
         JPanel difficulty = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
         difficulty.setOpaque(false);
@@ -121,7 +121,7 @@ final class CatchGamePanel extends GamePanelBase {
 
     private JButton difficultyButton(String text, boolean selected) {
         JButton button = new JButton(text);
-        button.setFont(new Font("Malgun Gothic", Font.BOLD, 10));
+        button.setFont(new Font("Malgun Gothic", Font.BOLD, 14));
         button.setForeground(selected ? skin.accentText() : skin.muted());
         button.setBackground(selected ? skin.chipSelected() : skin.chipIdle());
         button.setOpaque(true);
@@ -225,12 +225,12 @@ final class CatchGamePanel extends GamePanelBase {
     }
 
     /** 목숨 표시: 남은 목숨은 하트, 잃은 목숨은 옅은 회색 X. 글꼴에 의존하지 않도록 도형으로 직접 그린다. */
-    private void paintLives(Graphics2D g, int panelWidth) {
-        final int icon = 24;
-        final int gap = 8;
+    private void paintLives(Graphics2D g, int panelWidth, double u) {
+        final int icon = (int) Math.round(24 * u);
+        final int gap = (int) Math.round(8 * u);
         int total = STARTING_HEARTS * icon + (STARTING_HEARTS - 1) * gap;
-        int x0 = panelWidth - total - 20;
-        int y = 16;
+        int x0 = panelWidth - total - (int) Math.round(20 * u);
+        int y = (int) Math.round(16 * u);
         g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
         for (int i = 0; i < STARTING_HEARTS; i++) {
             int x = x0 + i * (icon + gap);
@@ -279,6 +279,12 @@ final class CatchGamePanel extends GamePanelBase {
         /** 낙하 카드 글꼴(굵고 크게)과 좌우 안쪽 여백. 카드 너비는 실제 글자 폭 + 좌우 여백으로 정한다. */
         private static final Font CARD_FONT = new Font(Font.MONOSPACED, Font.BOLD, 16);
         private static final int CARD_PADDING_X = 14;
+        /** 기준 게임판(1280x800 창). 창이 더 커지면 이 비율만큼 카드·글자·기룡이도 같이 키운다. */
+        private static final double BASE_WIDTH = 1184;
+        private static final double BASE_HEIGHT = 568;
+        private int arenaWidth = CatchGamePanel.this.arenaWidth;
+        private int arenaHeight = CatchGamePanel.this.arenaHeight;
+        private double u = 1;
         private final List<FallingCard> cards = new ArrayList<>();
         private final Random random = new Random();
         private int playerX = arenaWidth / 2 - PLAYER_WIDTH / 2;
@@ -287,8 +293,9 @@ final class CatchGamePanel extends GamePanelBase {
         private boolean damageFlash;
 
         CatchArena() {
-            setPreferredSize(new java.awt.Dimension(arenaWidth, arenaHeight));
-            setMaximumSize(new java.awt.Dimension(arenaWidth, arenaHeight));
+            setPreferredSize(new java.awt.Dimension(900, 340));
+            setMinimumSize(new java.awt.Dimension(900, 340));
+            setMaximumSize(new java.awt.Dimension(Integer.MAX_VALUE, Integer.MAX_VALUE));
             setBackground(skin.arenaSky());
             setBorder(BorderFactory.createLineBorder(skin.arenaBorder(), 2));
             setLayout(null);
@@ -296,22 +303,48 @@ final class CatchGamePanel extends GamePanelBase {
             placeMascot();
         }
 
-        /** 기룡이를 갈색 판 위에 세운다 (발 기준점이 패널 아래쪽에서 3px 위). */
+        private int s(double value) {
+            return (int) Math.round(value * u);
+        }
+
+        private int playerW() { return s(PLAYER_WIDTH); }
+
+        private int cardH() { return s(CARD_HEIGHT); }
+
+        private int plankTop() { return arenaHeight - 22 - s(22); }
+
+        private Font cardFont() { return CARD_FONT.deriveFont((float) (CARD_FONT.getSize2D() * u)); }
+
+        /** 창(게임판) 크기가 바뀌면 배율을 다시 잡고 기룡이를 새 판 위에 세운다. */
+        private void syncSize() {
+            if (getWidth() <= 0 || getHeight() <= 0) return;
+            arenaWidth = getWidth();
+            arenaHeight = getHeight();
+            double next = Math.max(1, Math.min(2, Math.min(arenaWidth / BASE_WIDTH, arenaHeight / BASE_HEIGHT)));
+            if (next != u) {
+                u = next;
+                mascot.setScale(MASCOT_SCALE * u);
+            }
+            playerX = Math.max(12, Math.min(arenaWidth - playerW() - 12, playerX));
+            placeMascot();
+        }
+
+        /** 기룡이를 갈색 판 위에 세운다 (발 기준점이 판 윗면에서 3px 아래). */
         private void placeMascot() {
             int width = mascot.getPreferredSize().width;
             int height = mascot.getPreferredSize().height;
-            int plankTop = arenaHeight - 101 + 57;
-            mascot.setBounds(playerX + PLAYER_WIDTH / 2 - width / 2, plankTop + 3 - height, width, height);
+            mascot.setBounds(playerX + playerW() / 2 - width / 2, plankTop() + 3 - height, width, height);
         }
 
         void movePlayer(int direction) {
             if (over) return;
-            playerX = Math.max(12, Math.min(arenaWidth - PLAYER_WIDTH - 12, playerX + direction * 30));
+            playerX = Math.max(12, Math.min(arenaWidth - playerW() - 12, playerX + direction * s(30)));
             placeMascot();
             repaint();
         }
 
         void advance() {
+            syncSize();
             spawnTicks++;
             if (spawnTicks >= Math.round((challenge ? 25 : 34) * SPAWN_INTERVAL_SCALE)) {
                 if (spawnCard()) {
@@ -320,12 +353,12 @@ final class CatchGamePanel extends GamePanelBase {
             }
             for (int index = cards.size() - 1; index >= 0; index--) {
                 FallingCard card = cards.get(index);
-                card.y += FALL_SPEED_SCALE * (challenge ? (card.targetIndex == targetIndex ? 4.5 : 4.2) : (card.targetIndex == targetIndex ? 3.4 : 3.1));
-                if (card.y >= arenaHeight - 80 && overlapsPlayer(card)) {
+                card.y += FALL_SPEED_SCALE * u * (challenge ? (card.targetIndex == targetIndex ? 4.5 : 4.2) : (card.targetIndex == targetIndex ? 3.4 : 3.1));
+                if (card.y >= arenaHeight - s(80) && overlapsPlayer(card)) {
                     cards.remove(index);
                     caught(card);
                     if (over) break;
-                } else if (card.y > arenaHeight + CARD_HEIGHT) {
+                } else if (card.y > arenaHeight + cardH()) {
                     cards.remove(index);
                     missed(card);
                 }
@@ -352,20 +385,20 @@ final class CatchGamePanel extends GamePanelBase {
             }
             if (x < 0) return false;
             if (isTarget) targetInFlight = true;
-            cards.add(new FallingCard(text, isTarget ? targetIndex : -1, x, -CARD_HEIGHT, width));
+            cards.add(new FallingCard(text, isTarget ? targetIndex : -1, x, -cardH(), width));
             return true;
         }
 
         /** 그릴 때와 같은 방식(안티앨리어싱 + 소수점 글자 폭)으로 글자 폭을 재서, 글자가 카드 안에 꽉 차게 너비를 정한다. */
         private int cardWidthFor(String text) {
             java.awt.font.FontRenderContext context = new java.awt.font.FontRenderContext(null, true, true);
-            return (int) Math.ceil(CARD_FONT.getStringBounds(text, context).getWidth()) + CARD_PADDING_X * 2;
+            return (int) Math.ceil(cardFont().getStringBounds(text, context).getWidth()) + s(CARD_PADDING_X) * 2;
         }
 
         /** 새 카드(x, width)를 놓아도 같은 높이대 카드들 사이에 기룡이가 지나갈 틈이 남는지 확인한다. */
         private boolean leavesDodgeRoom(int x, int width) {
-            final int required = PLAYER_WIDTH + 60;
-            final double nearTop = 240;
+            final int required = playerW() + s(60);
+            final double nearTop = 240 * u;
             List<int[]> blocked = new ArrayList<>();
             blocked.add(new int[]{x, x + width});
             for (FallingCard card : cards) {
@@ -394,8 +427,8 @@ final class CatchGamePanel extends GamePanelBase {
 
         private boolean overlapsPlayer(FallingCard card) {
             int center = card.x + card.width / 2;
-            return card.y + CARD_HEIGHT >= arenaHeight - 100
-                    && center >= playerX - 8 && center <= playerX + PLAYER_WIDTH + 8;
+            return card.y + cardH() >= arenaHeight - s(100)
+                    && center >= playerX - 8 && center <= playerX + playerW() + 8;
         }
 
         @Override
@@ -407,7 +440,7 @@ final class CatchGamePanel extends GamePanelBase {
             for (FallingCard card : cards) paintCard(g, card);
             paintHint(g);
             paintPlayer(g);
-            paintLives(g, getWidth());
+            paintLives(g, getWidth(), u);
             if (damageFlash) {
                 g.setColor(new Color(230, 55, 55, 90));
                 g.setStroke(new BasicStroke(9));
@@ -424,16 +457,17 @@ final class CatchGamePanel extends GamePanelBase {
         private void paintCard(Graphics2D g, FallingCard card) {
             int y = (int) card.y;
             g.setColor(skin.wordFill());
-            g.fillRoundRect(card.x, y, card.width, CARD_HEIGHT, 13, 13);
+            int cardW = cardWidthFor(card.text);
+            g.fillRoundRect(card.x, y, cardW, cardH(), s(13), s(13));
             g.setColor(skin.wordBorder());
-            g.setStroke(new BasicStroke(2));
-            g.drawRoundRect(card.x, y, card.width, CARD_HEIGHT, 13, 13);
+            g.setStroke(new BasicStroke((float) (2 * u)));
+            g.drawRoundRect(card.x, y, cardW, cardH(), s(13), s(13));
             g.setColor(skin.wordInk());
-            g.setFont(CARD_FONT);
+            g.setFont(cardFont());
             g.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
             java.awt.FontMetrics metrics = g.getFontMetrics();
-            int baseline = y + (CARD_HEIGHT + metrics.getAscent() - metrics.getDescent()) / 2;
-            g.drawString(card.text, card.x + CARD_PADDING_X, baseline);
+            int baseline = y + (cardH() + metrics.getAscent() - metrics.getDescent()) / 2;
+            g.drawString(card.text, card.x + s(CARD_PADDING_X), baseline);
         }
 
         /** 지금 받아야 할 줄의 키워드 힌트(정답 줄 자체는 보여주지 않는다). */
@@ -443,34 +477,36 @@ final class CatchGamePanel extends GamePanelBase {
             }
             String text = hintFor(answers.get(targetIndex));
             // 글자 크기·굵기·박스 크기를 기존 대비 1.2배로 키웠다(14pt→16.8pt, 높이 36→43, 여백 16→19).
-            Font hintFont = new Font("Malgun Gothic", Font.BOLD, 14).deriveFont(16.8f);
+            Font hintFont = new Font("Malgun Gothic", Font.BOLD, 14).deriveFont((float) (16.8 * u));
             g.setFont(hintFont);
             g.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
             java.awt.FontMetrics metrics = g.getFontMetrics();
-            int boxHeight = 43;
-            int padding = 19;
+            int boxHeight = s(43);
+            int padding = s(19);
+            int left = s(16);
+            int top = s(15);
             int width = metrics.stringWidth(text) + padding * 2 + 1;
             g.setColor(skin.panelFill());
-            g.fillRoundRect(16, 15, width, boxHeight, 22, 22);
+            g.fillRoundRect(left, top, width, boxHeight, s(22), s(22));
             g.setColor(skin.panelBorder());
-            g.setStroke(new BasicStroke(2.4f));
-            g.drawRoundRect(16, 15, width, boxHeight, 22, 22);
+            g.setStroke(new BasicStroke((float) (2.4 * u)));
+            g.drawRoundRect(left, top, width, boxHeight, s(22), s(22));
             g.setColor(skin.accentText());
-            float baseline = 15 + (boxHeight + metrics.getAscent() - metrics.getDescent()) / 2f;
+            float baseline = top + (boxHeight + metrics.getAscent() - metrics.getDescent()) / 2f;
             // 굵은 글꼴 위에 윤곽선을 덧그려 굵기를 조절한다. 획 두께 약 2.9px의 0.85배(약 2.5px)가 되도록 윤곽선은 0.25px.
             java.awt.Shape outline = hintFont.createGlyphVector(g.getFontRenderContext(), text)
-                    .getOutline(16 + padding, baseline);
+                    .getOutline(left + padding, baseline);
             g.fill(outline);
             g.setStroke(new BasicStroke(0.25f));
             g.draw(outline);
         }
 
         private void paintPlayer(Graphics2D g) {
-            int y = arenaHeight - 101;
+            int top = plankTop();
             g.setColor(new Color(155, 98, 42));
-            g.fillRoundRect(playerX - 2, y + 57, PLAYER_WIDTH + 4, 22, 8, 8);
+            g.fillRoundRect(playerX - 2, top, playerW() + 4, s(22), 8, 8);
             g.setColor(new Color(255, 220, 116));
-            g.fillOval(playerX + 31, y + 61, 18, 13);
+            g.fillOval(playerX + s(31), top + s(4), s(18), s(13));
         }
     }
 

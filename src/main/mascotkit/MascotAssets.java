@@ -81,6 +81,9 @@ public final class MascotAssets {
 
     private static InputStream resource(String name) throws IOException {
         InputStream stream = MascotAssets.class.getResourceAsStream(name);
+        // 리소스 폴더가 클래스패스에 없을 때(IDE·javac 직접 실행)는 Theme/Images처럼 소스 폴더에서 읽는다.
+        java.nio.file.Path source = java.nio.file.Path.of("src", "main", "resources", name.substring(1));
+        if (stream == null && java.nio.file.Files.isRegularFile(source)) return java.nio.file.Files.newInputStream(source);
         if (stream == null) throw new FileNotFoundException("리소스를 찾을 수 없습니다: " + name
                 + " (sprites.txt는 여기서 읽힘: " + MascotAssets.class.getResource("/mascot/sprites.txt") + ")");
         return stream;

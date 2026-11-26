@@ -93,21 +93,24 @@ final class HandCodingGamePanel extends GamePanelBase {
     }
 
     private void setupGameUI() {
-        // 공용 게임 헤더(← 월드맵 · STAGE · 제목 · 설명). 배경은 skin.paintBackground가 그린다.
-        addGameHeader("Java 코드를 작성해 태닝기룡이를 물리쳐요!");
-        setBorder(Theme.padding(20, 34, 26, 34));
+        // 공용 게임 헤더(← 월드맵 · 행성 배지). 통합 후 모든 게임이 같은 헤더를 쓴다.
+        addGameHeader();
+        setBorder(Theme.padding(12, 34, 20, 34));
 
-        add(battleBand());
-        add(Box.createVerticalStrut(12));
+        // 형제 게임들과 같은 "하나의 SKY 테두리 카드" 안에 보스전을 담는다.
+        JPanel arena = arenaCard();
+
+        arena.add(battleBand());
+        arena.add(Box.createVerticalStrut(14));
 
         // 중앙: 문제 | 코드 입력 (2열)
         JPanel columns = new JPanel(new GridLayout(1, 2, 16, 0));
         columns.setOpaque(false);
-        columns.setAlignmentX(Component.LEFT_ALIGNMENT);
+        columns.setAlignmentX(Component.CENTER_ALIGNMENT);
         columns.setMaximumSize(new Dimension(Integer.MAX_VALUE, Integer.MAX_VALUE));
 
         gameProblemArea = glassTextArea(false, false);
-        columns.add(sectionCard("📌 문제", gameProblemArea));
+        columns.add(sectionCard("📌 문제", gameProblemArea, skin.accentText()));
 
         gameCodeArea = codeArea(MAIN_TEMPLATE, true);
         gameCodeArea.setLineWrap(true);
@@ -117,18 +120,20 @@ final class HandCodingGamePanel extends GamePanelBase {
         codeBody.setOpaque(false);
         codeBody.add(new JScrollPane(gameCodeArea), BorderLayout.CENTER);
         codeBody.add(inputRow(), BorderLayout.SOUTH);
-        columns.add(sectionCard("💻 코드 입력", codeBody));
+        columns.add(sectionCard("💻 코드 입력", codeBody, skin.success()));
 
-        add(columns);
-        add(Box.createVerticalStrut(14));
+        arena.add(columns);
+        arena.add(Box.createVerticalStrut(14));
 
         // 버튼 줄
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 0));
         buttons.setOpaque(false);
-        buttons.setAlignmentX(Component.LEFT_ALIGNMENT);
+        buttons.setAlignmentX(Component.CENTER_ALIGNMENT);
         buttons.setMaximumSize(new Dimension(Integer.MAX_VALUE, 54));
         gameCompileButton = skin.ghostButton("🔨 컴파일");
         gameSubmitButton = filledButton("✓ 정답 확인", true);
+        gameSubmitButton.setBackground(new Color(79, 174, 114));   // 통합 톤: 제출은 초록 CTA
+        gameSubmitButton.setForeground(new Color(7, 49, 29));
         gameNextButton = filledButton("다음 ▶", false);
         gameNextButton.setEnabled(false);
         gameMessageLabel = new JLabel("");
@@ -139,29 +144,53 @@ final class HandCodingGamePanel extends GamePanelBase {
         buttons.add(gameNextButton);
         buttons.add(Box.createHorizontalStrut(8));
         buttons.add(gameMessageLabel);
-        add(buttons);
-        add(Box.createVerticalStrut(12));
+        arena.add(buttons);
+        arena.add(Box.createVerticalStrut(12));
 
         // 실행 결과
         gameResultArea = glassTextArea(false, true);
-        JPanel resultCard = sectionCard("🖨 실행 결과", gameResultArea);
-        resultCard.setAlignmentX(Component.LEFT_ALIGNMENT);
+        JPanel resultCard = sectionCard("🖨 실행 결과", gameResultArea, skin.ink());
+        resultCard.setAlignmentX(Component.CENTER_ALIGNMENT);
         resultCard.setMaximumSize(new Dimension(Integer.MAX_VALUE, 150));
-        add(resultCard);
+        arena.add(resultCard);
+
+        add(arena);
 
         gameCompileButton.addActionListener(e -> compileButtonClicked());
         gameSubmitButton.addActionListener(e -> submitButtonClicked());
         gameNextButton.addActionListener(e -> nextButtonClicked());
     }
 
-    private static final Color PLAYER_HP = new Color(90, 160, 240);
+    /** 형제 게임(ErrorGame 등)과 동일한 큰 카드: 어두운 유리 바탕 + SKY 테두리. */
+    private JPanel arenaCard() {
+        JPanel card = new JPanel() {
+            @Override
+            protected void paintComponent(Graphics graphics) {
+                Graphics2D g = (Graphics2D) graphics.create();
+                g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g.setColor(new Color(9, 14, 36));
+                g.fillRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 24, 24);
+                g.setColor(skin.accent());
+                g.setStroke(new BasicStroke(3f));
+                g.drawRoundRect(1, 1, getWidth() - 3, getHeight() - 3, 24, 24);
+                g.dispose();
+            }
+        };
+        card.setOpaque(false);
+        card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
+        card.setBorder(Theme.padding(18, 22, 20, 22));
+        card.setAlignmentX(Component.CENTER_ALIGNMENT);
+        return card;
+    }
+
+    private static final Color PLAYER_HP = new Color(111, 212, 154);
     private static final Color BOSS_HP = new Color(214, 40, 56);
 
     /** 대결 밴드: 기룡이(나) vs 태닝기룡이(보스). HP는 게이지를 거울로 쓴다(내 HP + 태닝 HP = 100). */
     private JPanel battleBand() {
         JPanel band = new JPanel(new GridLayout(1, 3, 10, 0));
         band.setOpaque(false);
-        band.setAlignmentX(Component.LEFT_ALIGNMENT);
+        band.setAlignmentX(Component.CENTER_ALIGNMENT);
         band.setMaximumSize(new Dimension(Integer.MAX_VALUE, 196));
 
         // 왼쪽: 기룡이(나) — 챕터 캐릭터
@@ -171,18 +200,8 @@ final class HandCodingGamePanel extends GamePanelBase {
         myHpLabel = hpLabel();
         band.add(fighter(myBubble, playerView, "기룡이 (나)", PLAYER_HP, myHpBar, myHpLabel, false));
 
-        // 가운데: VS
-        JPanel vs = new JPanel();
-        vs.setOpaque(false);
-        vs.setLayout(new BoxLayout(vs, BoxLayout.Y_AXIS));
-        JLabel badge = new JLabel("VS", SwingConstants.CENTER);
-        badge.setFont(new Font("Dialog", Font.BOLD, 30));
-        badge.setForeground(Color.WHITE);
-        badge.setAlignmentX(Component.CENTER_ALIGNMENT);
-        vs.add(Box.createVerticalGlue());
-        vs.add(badge);
-        vs.add(Box.createVerticalGlue());
-        band.add(vs);
+        // 가운데: VS 원형 배지 (SKY 테두리)
+        band.add(vsBadge());
 
         // 오른쪽: 태닝기룡이(보스)
         bossBubble = bubble("큭… 덤벼 봐! 😏", false);
@@ -193,23 +212,56 @@ final class HandCodingGamePanel extends GamePanelBase {
         return band;
     }
 
+    /** 가운데 VS 원형 배지: 어두운 원 + SKY 테두리 + sky-bright 글자. */
+    private JPanel vsBadge() {
+        JPanel wrap = new JPanel(new java.awt.GridBagLayout());
+        wrap.setOpaque(false);
+        JPanel badge = new JPanel() {
+            @Override
+            protected void paintComponent(Graphics graphics) {
+                Graphics2D g = (Graphics2D) graphics.create();
+                g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                int d = Math.min(getWidth(), getHeight()) - 2;
+                int x = (getWidth() - d) / 2, y = (getHeight() - d) / 2;
+                g.setColor(new Color(20, 30, 60));
+                g.fillOval(x, y, d, d);
+                g.setColor(skin.accent());
+                g.setStroke(new BasicStroke(2.4f));
+                g.drawOval(x + 1, y + 1, d - 2, d - 2);
+                g.setColor(skin.accentText());
+                g.setFont(new Font("Dialog", Font.BOLD, 24));
+                FontMetrics fm = g.getFontMetrics();
+                g.drawString("VS", (getWidth() - fm.stringWidth("VS")) / 2,
+                        (getHeight() + fm.getAscent() - fm.getDescent()) / 2);
+                g.dispose();
+            }
+        };
+        badge.setOpaque(false);
+        badge.setPreferredSize(new Dimension(70, 70));
+        wrap.add(badge);
+        return wrap;
+    }
+
     /** 말풍선·캐릭터·이름·HP바를 세로로 쌓은 한 명. */
     private JPanel fighter(JLabel bubble, CharacterView view, String name, Color hpColor, JProgressBar bar, JLabel hpLabel, boolean boss) {
         JPanel col = new JPanel(new BorderLayout(0, 4));
         col.setOpaque(false);
         col.add(new BattleBubble(bubble), BorderLayout.NORTH);
         col.add(view, BorderLayout.CENTER);
-        JPanel bottom = new JPanel(new BorderLayout(0, 3));
+        JPanel bottom = new JPanel();
         bottom.setOpaque(false);
+        bottom.setLayout(new BoxLayout(bottom, BoxLayout.Y_AXIS));
         JLabel nameLabel = new JLabel(name, SwingConstants.CENTER);
         nameLabel.setFont(new Font("Dialog", Font.BOLD, 16));
         nameLabel.setForeground(hpColor);
-        JPanel barRow = new JPanel(new BorderLayout(6, 0));
-        barRow.setOpaque(false);
-        barRow.add(bar, BorderLayout.CENTER);
-        barRow.add(hpLabel, BorderLayout.EAST);
-        bottom.add(nameLabel, BorderLayout.NORTH);
-        bottom.add(barRow, BorderLayout.SOUTH);
+        nameLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
+        bar.setAlignmentX(Component.CENTER_ALIGNMENT);
+        hpLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
+        bottom.add(nameLabel);
+        bottom.add(Box.createVerticalStrut(6));
+        bottom.add(bar);
+        bottom.add(Box.createVerticalStrut(4));
+        bottom.add(hpLabel);
         col.add(bottom, BorderLayout.SOUTH);
         return col;
     }
@@ -219,16 +271,41 @@ final class HandCodingGamePanel extends GamePanelBase {
         bar.setValue(50);
         bar.setBorderPainted(false);
         bar.setForeground(color);
-        bar.setBackground(new Color(255, 255, 255, 30));
-        bar.setUI(new BasicProgressBarUI());
-        bar.setPreferredSize(new Dimension(120, 12));
+        bar.setOpaque(false);
+        bar.setUI(new HpBarUI());
+        bar.setPreferredSize(new Dimension(200, 18));
+        bar.setMaximumSize(new Dimension(Integer.MAX_VALUE, 18));   // 칸 폭 전체로 길게
         return bar;
     }
 
+    /** 둥근 알약 HP바: 어두운 트랙 + 둥근 그라데이션 채움. */
+    private final class HpBarUI extends BasicProgressBarUI {
+        @Override
+        protected void paintDeterminate(Graphics graphics, JComponent c) {
+            Graphics2D g = (Graphics2D) graphics.create();
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            int w = progressBar.getWidth(), h = progressBar.getHeight(), arc = h;
+            // 트랙
+            g.setColor(new Color(26, 36, 64));
+            g.fillRoundRect(0, 0, w - 1, h - 1, arc, arc);
+            g.setColor(new Color(120, 140, 185, 110));
+            g.setStroke(new BasicStroke(1f));
+            g.drawRoundRect(0, 0, w - 1, h - 1, arc, arc);
+            // 채움
+            int fill = (int) Math.round((w - 2) * progressBar.getPercentComplete());
+            if (fill > 2) {
+                Color base = progressBar.getForeground();
+                g.setPaint(new java.awt.GradientPaint(0, 1, base.brighter(), 0, h, base));
+                g.fillRoundRect(1, 1, fill, h - 2, arc, arc);
+            }
+            g.dispose();
+        }
+    }
+
     private JLabel hpLabel() {
-        JLabel label = new JLabel("50");
+        JLabel label = new JLabel("HP 50 / 100", SwingConstants.CENTER);
         label.setFont(new Font("Dialog", Font.BOLD, 15));
-        label.setForeground(skin.ink());
+        label.setForeground(skin.muted());
         return label;
     }
 
@@ -313,13 +390,16 @@ final class HandCodingGamePanel extends GamePanelBase {
         return row;
     }
 
-    /** 제목 + 본문을 담는 글래스 카드(skin.card()). */
-    private JPanel sectionCard(String title, Component body) {
-        JPanel card = panelCard();
-        card.setLayout(new BorderLayout(0, 10));
+    /** 큰 카드 안의 소제목 섹션: 가는 SKY line 테두리 + 색 지정 라벨. */
+    private JPanel sectionCard(String title, Component body, Color titleColor) {
+        JPanel card = new JPanel(new BorderLayout(0, 10));
+        card.setOpaque(false);
+        card.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(skin.line()),
+                Theme.padding(12, 14, 12, 14)));
         JLabel label = new JLabel(title);
         label.setFont(new Font("Dialog", Font.BOLD, 17));
-        label.setForeground(skin.ink());
+        label.setForeground(titleColor);
         card.add(label, BorderLayout.NORTH);
         card.add(body, BorderLayout.CENTER);
         return card;
@@ -554,8 +634,8 @@ final class HandCodingGamePanel extends GamePanelBase {
             int bossHp = ((HandCodingGameService) gameService).getSessionBossGauge(currentGameId);
             myHpBar.setValue(myHp);
             bossHpBar.setValue(bossHp);
-            myHpLabel.setText(String.valueOf(myHp));
-            bossHpLabel.setText(String.valueOf(bossHp));
+            myHpLabel.setText("HP " + myHp + " / 100");
+            bossHpLabel.setText("HP " + bossHp + " / 100");
         } catch (Exception e) {
             System.err.println("HP 업데이트 실패: " + e.getMessage());
         }

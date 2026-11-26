@@ -20,7 +20,7 @@ import javax.swing.event.DocumentListener;
 final class TypingGamePanel extends GamePanelBase {
     private final String target;
     private final JTextArea input = codeArea("", true);
-    private final JLabel accuracyLabel = Theme.label("정확도 100%", 14, Theme.GREEN);
+    private final JLabel accuracyLabel = Theme.label("정확도 100%", 18, Theme.GREEN);
     private final JLabel timeLabel = Theme.label("00:00", 16, Theme.PURPLE);
     private final JProgressBar learnerBar = new JProgressBar(0, 100);
     private final Timer clock;
@@ -29,7 +29,7 @@ final class TypingGamePanel extends GamePanelBase {
     TypingGamePanel(JavaQuestFrame frame, LearningService service, Mission mission) {
         super(frame, service, mission);
         target = normalize(mission.typingCode());
-        addGameHeader("표시된 코드를 정확히 입력해 상대를 밀어내세요. 오타가 있으면 전진이 느려집니다.");
+        addGameHeader();
 
         JPanel game = panelCard();
         game.setLayout(new BoxLayout(game, BoxLayout.Y_AXIS));
@@ -53,21 +53,21 @@ final class TypingGamePanel extends GamePanelBase {
 
         JPanel editors = new JPanel(new GridLayout(1, 2, 16, 0));
         editors.setOpaque(false);
-        editors.add(editor("입력할 코드", codeArea(mission.typingCode(), false)));
+        editors.add(editor("입력할 코드", codeScroll(codeLabel(mission.typingCode(), 22f))));
         input.setToolTipText("여기에 코드를 입력하세요");
         input.getDocument().addDocumentListener(new DocumentListener() {
             @Override public void insertUpdate(DocumentEvent event) { updateRace(); }
             @Override public void removeUpdate(DocumentEvent event) { updateRace(); }
             @Override public void changedUpdate(DocumentEvent event) { updateRace(); }
         });
-        editors.add(editor("내 입력", input));
+        editors.add(editor("내 입력", plainScroll(input)));
         game.add(editors);
         game.add(Box.createVerticalStrut(12));
         game.add(accuracyLabel);
         add(game);
         add(Box.createVerticalStrut(14));
         JPanel hint = panelCard();
-        hint.add(Theme.label("🐉 기룡이의 팁  줄바꿈과 공백도 코드의 일부예요. 천천히 정확하게 입력해 보세요.", 14, Theme.PURPLE_DARK));
+        hint.add(Theme.label("🐉 기룡이의 팁  줄바꿈과 공백도 코드의 일부예요. 천천히 정확하게 입력해 보세요.", 18, Theme.PURPLE_DARK));
         add(hint);
 
         clock = new Timer(1000, event -> updateClock());
@@ -80,18 +80,22 @@ final class TypingGamePanel extends GamePanelBase {
         panel.setLayout(new BorderLayout());
         panel.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(Theme.LINE), Theme.padding(10, 12, 10, 12)));
         panel.add(Theme.label(label, 12, Theme.MUTED), BorderLayout.NORTH);
-        panel.add(Theme.label(value, 15, Theme.INK), BorderLayout.CENTER);
+        panel.add(Theme.label(value, 19, Theme.INK), BorderLayout.CENTER);
         return panel;
     }
 
-    private JPanel editor(String title, JTextArea area) {
+    private JPanel editor(String title, JScrollPane scroll) {
         JPanel panel = new JPanel(new BorderLayout(0, 8));
         panel.setOpaque(false);
-        panel.add(Theme.label(title, 14, Theme.PURPLE_DARK), BorderLayout.NORTH);
-        JScrollPane scroll = new JScrollPane(area);
-        scroll.setBorder(BorderFactory.createEmptyBorder());
+        panel.add(Theme.label(title, 18, Theme.PURPLE_DARK), BorderLayout.NORTH);
         panel.add(scroll, BorderLayout.CENTER);
         return panel;
+    }
+
+    private static JScrollPane plainScroll(JTextArea area) {
+        JScrollPane scroll = new JScrollPane(area);
+        scroll.setBorder(BorderFactory.createEmptyBorder());
+        return scroll;
     }
 
     private void updateRace() {

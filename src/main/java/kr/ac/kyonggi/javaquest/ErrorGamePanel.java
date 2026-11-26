@@ -38,10 +38,10 @@ import teamapi.v1.QuestionType;
  */
 final class ErrorGamePanel extends GamePanelBase {
     private final String world;
-    private final JLabel progress = Theme.label("", 22, skin.accentText());
     private final JTextArea prompt = new JTextArea(2, 20);
-    private final JTextArea code = codeArea("", false);
+    private final JLabel code = codeLabel("", 29f);
     private final JTextArea answer = codeArea("", true);
+    private final JScrollPane codeScroll = codeScroll(code);
     private final JTextArea feedback = new JTextArea(4, 22);
     private final CardLayout answerLayout = new CardLayout();
     private final JPanel answers = new JPanel(answerLayout);
@@ -60,50 +60,63 @@ final class ErrorGamePanel extends GamePanelBase {
         super(frame, service, mission);
         world = JourneyMapPanel.WORLD_NAMES[mission.chapterNumber() - 1];
 
-        // 머리글: 월드맵으로 돌아가기 + 월드 이름. 다른 게임처럼 화면 배경 위에 그대로 놓는다.
-        JButton back = skin.ghostButton("← 월드맵");
-        back.setFont(back.getFont().deriveFont(Font.BOLD, 17f));
-        back.addActionListener(event -> frame.showMap());
-        JLabel heading = Theme.title("WORLD %02d · %s / 오류 수정".formatted(mission.chapterNumber(), world));
-        heading.setForeground(skin.ink());
-        JPanel header = new JPanel(new BorderLayout(18, 0));
-        header.setOpaque(false);
-        header.add(back, BorderLayout.WEST);
-        header.add(heading, BorderLayout.CENTER);
-        // 세로 BoxLayout에서 남는 높이를 머리글이 가져가 길어지지 않도록 필요한 높이로 제한한다.
-        header.setMaximumSize(new Dimension(Integer.MAX_VALUE, header.getPreferredSize().height));
-        add(header);
+        addGameHeader();
 
-        progress.setFont(progress.getFont().deriveFont(Font.BOLD, 22f));
-        for (JTextArea area : new JTextArea[]{prompt, code, answer, feedback}) {
-            area.setFont(area.getFont().deriveFont(area == feedback ? 18f : 21f));
+        for (JTextArea area : new JTextArea[]{prompt, answer, feedback}) {
+            // 왼쪽 문제 상자(문제·코드·답)는 1.2배 키우고 굵게 쓴다. 해설은 그대로.
+            area.setFont(area.getFont().deriveFont(area == feedback ? Font.PLAIN : Font.BOLD, area == feedback ? 20f : 29f));
             // 문제 문장과 해설은 위 제목 글씨와 왼쪽 선을 맞추고, 코드 상자는 안쪽 여백을 둔다.
-            area.setMargin(area == prompt || area == feedback ? new Insets(6, 0, 6, 0) : new Insets(6, 8, 6, 8));
+            area.setMargin(area == answer ? new Insets(6, 8, 6, 8) : new Insets(6, 0, 6, 0));
         }
-        accentButton(back, 17f);
-        accentButton(next, 20f);
-        accentButton(submit, 20f);
-        accentButton(yes, 38f);
-        accentButton(no, 38f);
+        code.setFont(code.getFont().deriveFont(Font.BOLD));
+        accentButton(next, 22f);
+        accentButton(submit, 22f);
+        accentButton(yes, 46f);
+        accentButton(no, 46f);
+        // O는 초록, X는 빨강으로 칠해 한눈에 구분되게 한다.
+        yes.setBackground(new Color(30, 140, 98));
+        no.setBackground(new Color(198, 64, 74));
 
         // 왼쪽 큰 카드: 진행 · 문제 · 코드 · 답 선택.
-        JPanel card = panelCard();
-        card.setLayout(new BorderLayout(0, 12));
+        // 문제 상자: 뒤의 행성이 비치지 않도록 불투명한 짙은 남색 바탕에 행성 색 테두리를 둔다.
+        Color accent = PlanetBadge.color(mission.chapterNumber());
+        Color brightAccent = JourneyMapPanel.ACCENT[Math.max(1, Math.min(JourneyMapPanel.WORLD_NAMES.length, mission.chapterNumber())) - 1];
+        JPanel card = new JPanel(new BorderLayout(0, 14)) {
+            @Override
+            protected void paintComponent(Graphics graphics) {
+                Graphics2D g = (Graphics2D) graphics.create();
+                g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g.setColor(new Color(9, 14, 36));
+                g.fillRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 24, 24);
+                g.setColor(accent);
+                g.setStroke(new BasicStroke(3f));
+                g.drawRoundRect(1, 1, getWidth() - 3, getHeight() - 3, 24, 24);
+                g.dispose();
+            }
+        };
+        card.setOpaque(false);
+        card.setBorder(Theme.padding(20, 22, 20, 22));
+        prompt.setForeground(Color.WHITE);
+        code.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(brightAccent, 2), Theme.padding(12, 14, 12, 14)));
         JPanel top = new JPanel(new BorderLayout(0, 8));
         top.setOpaque(false);
-        top.add(progress, BorderLayout.NORTH);
         configureText(prompt);
-        top.add(prompt, BorderLayout.CENTER);
+        prompt.setForeground(Color.WHITE);
+        JScrollPane promptScroll = new JScrollPane(prompt);
+        promptScroll.setOpaque(false);
+        promptScroll.getViewport().setOpaque(false);
+        promptScroll.setBorder(BorderFactory.createEmptyBorder());
+        top.add(promptScroll, BorderLayout.CENTER);
         card.add(top, BorderLayout.NORTH);
-        code.setRows(4);
-        card.add(framed(code, 120), BorderLayout.CENTER);
+        card.add(codeScroll, BorderLayout.CENTER);
 
         JPanel controls = new JPanel(new BorderLayout(0, 10));
         controls.setOpaque(false);
         JPanel choices = new JPanel(new GridLayout(1, 2, 16, 0));
         choices.setOpaque(false);
         for (JButton button : new JButton[]{yes, no})
-            button.setPreferredSize(new Dimension(140, 76));
+            button.setPreferredSize(new Dimension(140, 96));
         yes.getAccessibleContext().setAccessibleName("O · 맞다");
         no.getAccessibleContext().setAccessibleName("X · 아니다");
         choices.add(yes);
@@ -117,8 +130,6 @@ final class ErrorGamePanel extends GamePanelBase {
         answers.add(input, "text");
         answers.setOpaque(false);
         controls.add(answers, BorderLayout.NORTH);
-        controls.add(Theme.label("O / X 선택   ·   Enter 제출 / 다음   ·   Shift+Enter 줄바꿈", 15, skin.muted()),
-                BorderLayout.SOUTH);
         card.add(controls, BorderLayout.SOUTH);
 
         // 오른쪽 열: 위에 말풍선을 단 월드 캐릭터, 그 아래 해설 상자, 맨 아래 다음 문제.
@@ -144,8 +155,8 @@ final class ErrorGamePanel extends GamePanelBase {
             }
         };
         character.setOpaque(false);
-        mascotLine.setFont(mascotLine.getFont().deriveFont(Font.BOLD, 18f));
-        mascotLine.setForeground(skin.ink());
+        mascotLine.setFont(mascotLine.getFont().deriveFont(Font.BOLD, 22f));
+        mascotLine.setForeground(BUBBLE_INK);
         JPanel mascot = new JPanel(new BorderLayout());
         mascot.setOpaque(false);
         mascot.add(new SpeechBubble(mascotLine), BorderLayout.NORTH);
@@ -160,10 +171,14 @@ final class ErrorGamePanel extends GamePanelBase {
         JPanel layout = new JPanel(new BorderLayout(14, 0));
         layout.setOpaque(false);
         layout.setBorder(BorderFactory.createEmptyBorder(18, 0, 0, 0));
-        layout.add(card, BorderLayout.CENTER);
+        JPanel questionColumn = new JPanel(new BorderLayout());
+        questionColumn.setOpaque(false);
+        // 창이 커져도 코드와 답안은 머리글 바로 아래에 붙여 둔다.
+        questionColumn.add(card, BorderLayout.CENTER);
+        layout.add(questionColumn, BorderLayout.CENTER);
         layout.add(companion, BorderLayout.EAST);
         add(layout);
-        brightText(back, yes, no, submit, next);
+        brightText(yes, no, submit, next);
 
         yes.addActionListener(event -> submitAnswer("O"));
         no.addActionListener(event -> submitAnswer("X"));
@@ -197,51 +212,6 @@ final class ErrorGamePanel extends GamePanelBase {
         } catch (IOException | IllegalArgumentException | IllegalStateException failure) {
             feedback.setText("게임을 시작할 수 없습니다. 프로젝트 루트와 문제 파일을 확인하세요.\n"
                     + failure.getMessage());
-        }
-    }
-
-    /** 기룡이가 말하는 것처럼 보이는 말풍선. 오른쪽 아래에서 왼쪽으로 휘어 내려오는 짧은 꼬리가 캐릭터 쪽을 향한다. */
-    private final class SpeechBubble extends JPanel {
-        private static final int TAIL = 20;
-
-        SpeechBubble(JLabel text) {
-            setOpaque(false);
-            setLayout(new BorderLayout());
-            setBorder(Theme.padding(11, 12, 11 + TAIL, 12));
-            text.setHorizontalAlignment(SwingConstants.CENTER);
-            add(text, BorderLayout.CENTER);
-        }
-
-        @Override
-        protected void paintComponent(Graphics graphics) {
-            Graphics2D g = (Graphics2D) graphics.create();
-            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            float bodyWidth = getWidth() - 3f;
-            float bodyHeight = getHeight() - TAIL - 2f;
-            Area shape = new Area(new RoundRectangle2D.Float(1, 1, bodyWidth, bodyHeight, 22, 22));
-            // 꼬리: 풍선 오른쪽 아래에서 시작해 왼쪽으로 휘며 짧게 내려온다.
-            float baseRight = getWidth() - 44f;
-            float baseLeft = baseRight - 26;
-            float tipX = baseLeft - 18;
-            float bottom = bodyHeight + TAIL;
-            Path2D.Float tail = new Path2D.Float();
-            tail.moveTo(baseLeft, bodyHeight - 1);
-            tail.curveTo(baseLeft - 2, bodyHeight + TAIL * 0.45f, tipX + 6, bottom - 8, tipX, bottom);
-            tail.curveTo(tipX + 14, bottom - 2, baseRight, bodyHeight + TAIL * 0.5f, baseRight, bodyHeight - 1);
-            tail.closePath();
-            shape.add(new Area(tail));
-            Color base = skin.codeBackground();
-            Color accent = skin.accent();
-            g.setColor(new Color(
-                    (base.getRed() * 82 + accent.getRed() * 18) / 100,
-                    (base.getGreen() * 82 + accent.getGreen() * 18) / 100,
-                    (base.getBlue() * 82 + accent.getBlue() * 18) / 100, 240));
-            g.fill(shape);
-            g.setColor(accent);
-            g.setStroke(new BasicStroke(1.6f));
-            g.draw(shape);
-            g.dispose();
-            super.paintComponent(graphics);
         }
     }
 
@@ -323,16 +293,13 @@ final class ErrorGamePanel extends GamePanelBase {
             default -> "마지막 대결을 준비하자!";
         });
         question = value;
-        Game state = game.getGame(gameId);
-        progress.setText("문제 %d / %d  ·  정답 %d"
-                .formatted(state.currentQuestionIndex() + 1, state.totalQuestionCount(), state.correctCount()));
-        prompt.setText(switch (value.type()) {
-            case OX -> "OX  |  ";
-            case FILL_BLANK -> "빈칸  |  ";
-            default -> "코드 수정  |  ";
-        } + value.prompt());
-        code.setText(value.code());
-        code.setCaretPosition(0);
+        prompt.setText(value.prompt());
+        prompt.setCaretPosition(0);
+        setCodeText(code, value.code());
+        int rows = Math.max(2, Math.min(7, value.code().split("\n", -1).length));
+        int lineHeight = code.getFontMetrics(code.getFont()).getHeight();
+        Insets padding = code.getInsets();
+        codeScroll.setPreferredSize(new Dimension(100, rows * lineHeight + padding.top + padding.bottom + 2));
         answer.setText("");
         showResult("해설", skin.accentText(), "답을 제출하면 해설이 표시됩니다.");
         answerLayout.show(answers, value.type() == QuestionType.OX ? "ox" : "text");
