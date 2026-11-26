@@ -340,23 +340,9 @@ public final class JavaQuestFrame extends JFrame {
         selectedNav = Nav.CHARACTER;
         useChromeStyle(false);
         setChromeVisible(true);
-        topBar.setVisible(false);                      // 성장 화면도 상단바 없이 넓게 쓴다.
+        topBar.setVisible(false);
         refreshNav();
-        JPanel page = contentPage("기룡이 성장", "미션을 완료하고 성장 포인트를 모아 기룡이와 친해져 보세요.");
-        JPanel card = Theme.card();
-        card.setLayout(new BorderLayout(20, 0));
-        card.add(new Theme.Mascot(), BorderLayout.WEST);
-        JPanel details = new JPanel();
-        details.setOpaque(false);
-        details.setLayout(new BoxLayout(details, BoxLayout.Y_AXIS));
-        details.add(Theme.heading(service.user().nickname() + "와 함께 모험 중!") );
-        details.add(Box.createVerticalStrut(12));
-        details.add(Theme.label("성장 포인트   " + growthPoints() + "점", 16, Theme.PURPLE));
-        details.add(Box.createVerticalStrut(6));
-        details.add(Theme.label("획득한 별   " + service.totalStars() + "개", 14, Theme.YELLOW));
-        card.add(details, BorderLayout.CENTER);
-        page.add(card);
-        displayPanel(page, true);
+        displayPanel(new CharacterGrowthPanel(service, demo), false);
     }
 
     void showChapter(int chapterNumber) {
