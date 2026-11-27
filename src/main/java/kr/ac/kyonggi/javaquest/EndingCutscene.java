@@ -14,11 +14,12 @@ import mascotkit.MascotAssets;
 import mascotkit.MascotAssets.Expression;
 import javax.swing.*;
 
-/** 태양 월드 최종 클리어를 확정한 호출자가 여는 독립 엔딩 화면. */
+/** 태양 월드 최종 클리어를 확정한 호출자가 여는 컷씬 재생 화면. */
 public final class EndingCutscene extends JPanel {
     private enum Cue { INTRO, CARDS, DEBUG, COLLECT, BOSS, DEPARTURE, GATE, GATE_OPEN, FAREWELL, REACTION, TRANSFORM, REVEAL, RETURN }
     record Scene(int world, int form, String title, String speaker, String dialogue, Cue cue) {}
     private final List<Scene> scenes;
+    private final String finishLabel;
     private int index;
     private final BufferedImage[][] rivals = loadRivals();
     private final MascotAssets giryong = loadGiryongExpressions();
@@ -47,8 +48,9 @@ public final class EndingCutscene extends JPanel {
             clock.stop();
     }
 
-    private EndingCutscene(List<Scene> scenes, Runnable close) {
+    private EndingCutscene(List<Scene> scenes, String finishLabel, Runnable close) {
         this.scenes = List.copyOf(scenes);
+        this.finishLabel = finishLabel;
         setPreferredSize(new Dimension(1200, 680));
         setLayout(null);
         title.setFont(title.getFont().deriveFont(Font.BOLD, 14f));
@@ -78,6 +80,10 @@ public final class EndingCutscene extends JPanel {
             if (index + 1 == scenes.size()) close.run();
             else showScene(index + 1);
         });
+        bindKey(this, "ESCAPE", close);
+        bindKey(this, "LEFT", () -> previous.doClick(0));
+        bindKey(this, "RIGHT", () -> next.doClick(0));
+        bindKey(this, "ENTER", () -> next.doClick(0));
         showScene(0);
     }
 
@@ -96,7 +102,7 @@ public final class EndingCutscene extends JPanel {
         Scene scene = scenes.get(index);
         title.setText("%02d / %02d    %s".formatted(index + 1, scenes.size(), scene.title()));
         previous.setEnabled(index > 0);
-        next.setText(index + 1 == scenes.size() ? "닫기" : "→ 다음 컷");
+        next.setText(index + 1 == scenes.size() ? finishLabel : "→ 다음 컷");
         started = System.nanoTime();
         if (isShowing()) timer.restart();
         repaint();
@@ -551,10 +557,6 @@ public final class EndingCutscene extends JPanel {
     }
 
     /** Swing EDT에서 호출한다. 저장이나 클리어 판정은 수행하지 않는다. */
-    public static void show(Window owner) {
-        show(owner, false);
-    }
-
     static List<Scene> readScript(boolean journey) throws IOException {
         String name = journey ? "/ending/journey.txt" : "/ending/ending.txt";
         try (var stream = EndingCutscene.class.getResourceAsStream(name)) {
@@ -600,96 +602,110 @@ public final class EndingCutscene extends JPanel {
         showPages(owner, journey ? "JAVA QUEST · 전체 이야기 시연" : "JAVA QUEST · 엔딩", pages);
     }
 
-    /**
-     * Swing EDT에서 호출한다. 0은 월드 도착 컷(지구는 프롤로그), 1~4는 게임 진입, 5는 해당 월드 클리어 후 출발이다.
-     * 태양 최종 클리어 직후에는 show(owner)를 호출한다.
-     */
-    public static void showStory(Window owner, int world, int stage) {
-        showStory(owner, world, stage, false);
-    }
-
-    static void showStory(Window owner, int world, int stage, boolean includeArrival) {
-        if (world < 1 || world > 4 || stage < 0 || stage > 5)
+    /** 1~4는 게임 진입, 5는 지구·달·토성의 보스전 클리어 뒤 출발 장면이다. */
+    static JPanel missionPage(int world, int stage, boolean includeArrival, Runnable done) throws IOException {
+        if (world < 1 || world > 4 || stage < 1 || stage > 5)
             throw new IllegalArgumentException("월드 또는 스테이지 번호 범위 오류");
         Cue cue = switch (stage) {
-            case 0 -> Cue.INTRO;
             case 1 -> Cue.CARDS;
             case 2 -> Cue.DEBUG;
             case 3 -> Cue.COLLECT;
             case 4 -> Cue.BOSS;
             default -> Cue.DEPARTURE;
         };
-        try {
-            List<Scene> pages = readScript(true).stream()
-                    .filter(page -> page.world() == world
-                            && (page.cue() == cue || (includeArrival && page.cue() == Cue.INTRO)))
-                    .toList();
-            if (!pages.isEmpty()) showPages(owner, "JAVA QUEST · 이야기", pages);
-        } catch (IOException failure) {
-            JOptionPane.showMessageDialog(owner, failure.getMessage(), "컷씬 오류", JOptionPane.ERROR_MESSAGE);
-        }
+        List<Scene> pages = readScript(true).stream()
+                .filter(page -> page.world() == world
+                        && (page.cue() == cue || (includeArrival && page.cue() == Cue.INTRO)))
+                .toList();
+        if (pages.isEmpty()) throw new IOException("재생할 컷씬이 없습니다.");
+        return new EndingCutscene(pages, "계속", done);
+    }
+
+    static JPanel endingPage(Runnable done) throws IOException {
+        return new EndingCutscene(readScript(false), "계속", done);
+    }
+
+    private static void bindKey(JComponent panel, String key, Runnable action) {
+        panel.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke(key), key);
+        panel.getActionMap().put(key, new AbstractAction() {
+            @Override public void actionPerformed(java.awt.event.ActionEvent event) {
+                action.run();
+            }
+        });
     }
 
     private static void showPages(Window owner, String windowTitle, List<Scene> pages) {
-        JDialog dialog = new JDialog(owner, windowTitle,
-                Dialog.ModalityType.APPLICATION_MODAL);
-        EndingCutscene scene = new EndingCutscene(pages, dialog::dispose);
+        JDialog dialog = new JDialog(owner, windowTitle, Dialog.ModalityType.APPLICATION_MODAL);
+        dialog.setContentPane(new EndingCutscene(pages, "닫기", dialog::dispose));
         dialog.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
-        dialog.setContentPane(scene);
-        dialog.getRootPane().setDefaultButton(scene.next);
-        dialog.getRootPane().registerKeyboardAction(event -> dialog.dispose(),
-                KeyStroke.getKeyStroke("ESCAPE"), JComponent.WHEN_IN_FOCUSED_WINDOW);
-        dialog.getRootPane().registerKeyboardAction(event -> scene.previous.doClick(0),
-                KeyStroke.getKeyStroke("LEFT"), JComponent.WHEN_IN_FOCUSED_WINDOW);
-        dialog.getRootPane().registerKeyboardAction(event -> scene.next.doClick(0),
-                KeyStroke.getKeyStroke("RIGHT"), JComponent.WHEN_IN_FOCUSED_WINDOW);
         dialog.pack();
         dialog.setMinimumSize(new Dimension(880, 560));
         dialog.setLocationRelativeTo(owner);
         dialog.setVisible(true);
     }
 
-    /** 자동으로 이어지는 엔딩 영상. Swing EDT에서 호출한다. */
-    public static void playEndingAnimation(Window owner) {
+    static JPanel epiloguePage(Runnable done) throws IOException {
         BufferedImage artwork = loadImage("/ending/epilogue-campus.png");
         BufferedImage solarArtwork = loadImage("/ending/epilogue-solar.png");
-        if (artwork == null || solarArtwork == null) {
-            JOptionPane.showMessageDialog(owner, "에필로그 원화를 읽을 수 없습니다.", "엔딩 오류", JOptionPane.ERROR_MESSAGE);
-            return;
-        }
-        JDialog dialog = new JDialog(owner, "JAVA QUEST · 에필로그",
-                Dialog.ModalityType.APPLICATION_MODAL);
-        EpilogueAnimation renderer = new EpilogueAnimation(artwork, solarArtwork);
-        long opened = System.nanoTime();
-        JPanel screen = new JPanel() {
-            @Override protected void paintComponent(Graphics graphics) {
-                super.paintComponent(graphics);
-                double seconds = (System.nanoTime() - opened) / 1_000_000_000.0;
-                renderer.paint((Graphics2D) graphics, getWidth(), getHeight(), seconds);
-            }
-        };
+        if (artwork == null || solarArtwork == null) throw new IOException("에필로그 원화를 읽을 수 없습니다.");
+        JPanel screen = new EpiloguePanel(new EpilogueAnimation(artwork, solarArtwork), done);
         screen.setPreferredSize(new Dimension(1200, 680));
-        Timer frames = new Timer(1000 / 30, event -> {
-            if (!dialog.isDisplayable()) {
-                ((Timer) event.getSource()).stop();
-                return;
-            }
-            if ((System.nanoTime() - opened) / 1_000_000_000.0 >= EpilogueAnimation.DURATION) {
-                dialog.dispose();
-            } else {
-                screen.repaint();
-            }
-        });
-        dialog.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
-        dialog.setContentPane(screen);
-        dialog.getRootPane().registerKeyboardAction(event -> dialog.dispose(),
-                KeyStroke.getKeyStroke("ESCAPE"), JComponent.WHEN_IN_FOCUSED_WINDOW);
-        dialog.pack();
-        dialog.setLocationRelativeTo(owner);
-        frames.start();
-        try { dialog.setVisible(true); } finally { frames.stop(); }
+        bindKey(screen, "ESCAPE", done);
+        return screen;
     }
 
+    private static final class EpiloguePanel extends JPanel {
+        private final EpilogueAnimation renderer;
+        private final Timer frames;
+        private long opened;
+
+        EpiloguePanel(EpilogueAnimation renderer, Runnable done) {
+            this.renderer = renderer;
+            frames = new Timer(1000 / 30, event -> {
+                if (seconds() >= EpilogueAnimation.DURATION) {
+                    ((Timer) event.getSource()).stop();
+                    done.run();
+                } else {
+                    repaint();
+                }
+            });
+        }
+
+        @Override public void addNotify() {
+            super.addNotify();
+            opened = System.nanoTime();
+            frames.start();
+        }
+
+        @Override public void removeNotify() {
+            frames.stop();
+            super.removeNotify();
+        }
+
+        @Override protected void paintComponent(Graphics graphics) {
+            super.paintComponent(graphics);
+            renderer.paint((Graphics2D) graphics, getWidth(), getHeight(), seconds());
+        }
+
+        private double seconds() {
+            return (System.nanoTime() - opened) / 1_000_000_000.0;
+        }
+    }
+
+    private static void playEndingAnimation(Window owner) {
+        JDialog dialog = new JDialog(owner, "JAVA QUEST · 에필로그", Dialog.ModalityType.APPLICATION_MODAL);
+        try {
+            dialog.setContentPane(epiloguePage(dialog::dispose));
+        } catch (IOException failure) {
+            dialog.dispose();
+            JOptionPane.showMessageDialog(owner, failure.getMessage(), "엔딩 오류", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+        dialog.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
+        dialog.pack();
+        dialog.setLocationRelativeTo(owner);
+        dialog.setVisible(true);
+    }
     /** 저장 데이터를 건드리지 않고 엔딩만 확인한다. */
     public static void main(String[] args) {
         if (args.length == 1 && "--ending-animation".equals(args[0])) {

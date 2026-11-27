@@ -235,15 +235,10 @@ abstract class GamePanelBase extends JPanel {
         stopGame();
         if (!frame.isDemoMode()) service.complete(mission, score, stars);
         if (mission.type() == GameType.HAND_CODING) {
-            int world = mission.chapterNumber();
-            if (world == 4) {
-                EndingCutscene.show(frame);
-                EndingCutscene.playEndingAnimation(frame);
-            } else {
-                EndingCutscene.showStory(frame, world, 5);
-            }
+            frame.showBossClearStory(mission.chapterNumber());
+        } else {
+            frame.showChapter(mission.chapterNumber());
         }
-        frame.showChapter(mission.chapterNumber());
     }
 
     /** 진행도 기록 없이(= 해금/별 없이) 챕터 화면으로만 복귀. 보스전 패배처럼 "클리어 아님"에 쓴다. */

@@ -322,11 +322,38 @@ public final class JavaQuestFrame extends JFrame {
         if (seenMissionIntros.add(mission)) {
             boolean showArrival = !seenWorldIntros[worldNumber - 1];
             seenWorldIntros[worldNumber - 1] = true;
-            EndingCutscene.showStory(this, worldNumber, stageNumber, showArrival);
+            playStory(() -> EndingCutscene.missionPage(worldNumber, stageNumber, showArrival,
+                    () -> showGame(mission)), () -> showGame(mission));
+        } else {
+            showGame(mission);
         }
-        showGame(mission);
     }
 
+    void showBossClearStory(int world) {
+        leaveGame();
+        if (world == 4) {
+            Runnable epilogue = () -> playStory(() -> EndingCutscene.epiloguePage(this::showMap), this::showMap);
+            playStory(() -> EndingCutscene.endingPage(epilogue), epilogue);
+        } else {
+            playStory(() -> EndingCutscene.missionPage(world, 5, false, this::showMap), this::showMap);
+        }
+    }
+
+    @FunctionalInterface
+    private interface StoryPage {
+        JPanel load() throws java.io.IOException;
+    }
+
+    private void playStory(StoryPage story, Runnable fallback) {
+        try {
+            JPanel panel = story.load();
+            setChromeVisible(false);
+            displayPanel(panel, false);
+        } catch (java.io.IOException failure) {
+            System.err.println("컷씬 불러오기 실패: " + failure.getMessage());
+            fallback.run();
+        }
+    }
     void showCollection() {
         leaveGame();
         selectedNav = Nav.COLLECTION;
