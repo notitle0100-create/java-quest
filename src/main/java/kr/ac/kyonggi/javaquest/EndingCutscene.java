@@ -589,19 +589,11 @@ public final class EndingCutscene extends JPanel {
         }
     }
 
-    private static void show(Window owner, boolean journey) {
-        List<Scene> pages;
-        try {
-            pages = new ArrayList<>();
-            if (journey) pages.addAll(readScript(true));
-            pages.addAll(readScript(false));
-        } catch (IOException failure) {
-            JOptionPane.showMessageDialog(owner, failure.getMessage(), "컷씬 오류", JOptionPane.ERROR_MESSAGE);
-            return;
-        }
-        showPages(owner, journey ? "JAVA QUEST · 전체 이야기 시연" : "JAVA QUEST · 엔딩", pages);
+    static JPanel journeyPreviewPage(Runnable done) throws IOException {
+        List<Scene> pages = new ArrayList<>(readScript(true));
+        pages.addAll(readScript(false));
+        return new EndingCutscene(pages, "닫기", done);
     }
-
     /** 1~4는 게임 진입, 5는 지구·달·토성의 보스전 클리어 뒤 출발 장면이다. */
     static JPanel missionPage(int world, int stage, boolean includeArrival, Runnable done) throws IOException {
         if (world < 1 || world > 4 || stage < 1 || stage > 5)
@@ -632,16 +624,6 @@ public final class EndingCutscene extends JPanel {
                 action.run();
             }
         });
-    }
-
-    private static void showPages(Window owner, String windowTitle, List<Scene> pages) {
-        JDialog dialog = new JDialog(owner, windowTitle, Dialog.ModalityType.APPLICATION_MODAL);
-        dialog.setContentPane(new EndingCutscene(pages, "닫기", dialog::dispose));
-        dialog.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
-        dialog.pack();
-        dialog.setMinimumSize(new Dimension(880, 560));
-        dialog.setLocationRelativeTo(owner);
-        dialog.setVisible(true);
     }
 
     static JPanel epiloguePage(Runnable done) throws IOException {
@@ -692,27 +674,12 @@ public final class EndingCutscene extends JPanel {
         }
     }
 
-    private static void playEndingAnimation(Window owner) {
-        JDialog dialog = new JDialog(owner, "JAVA QUEST · 에필로그", Dialog.ModalityType.APPLICATION_MODAL);
-        try {
-            dialog.setContentPane(epiloguePage(dialog::dispose));
-        } catch (IOException failure) {
-            dialog.dispose();
-            JOptionPane.showMessageDialog(owner, failure.getMessage(), "엔딩 오류", JOptionPane.ERROR_MESSAGE);
-            return;
-        }
-        dialog.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
-        dialog.pack();
-        dialog.setLocationRelativeTo(owner);
-        dialog.setVisible(true);
-    }
-    /** 저장 데이터를 건드리지 않고 엔딩만 확인한다. */
+    /** 게임 저장 데이터를 건드리지 않고 메인 창에서 컷씬을 확인한다. */
     public static void main(String[] args) {
-        if (args.length == 1 && "--ending-animation".equals(args[0])) {
-            SwingUtilities.invokeLater(() -> playEndingAnimation(null));
-            return;
-        }
-        boolean journey = args.length == 1 && "--journey".equals(args[0]);
-        SwingUtilities.invokeLater(() -> show(null, journey));
+        String mode = args.length == 1 ? args[0] : "";
+        SwingUtilities.invokeLater(() -> {
+            var frame = new JavaQuestFrame(new AuthService());
+            frame.showStoryPreview(mode);
+        });
     }
 }

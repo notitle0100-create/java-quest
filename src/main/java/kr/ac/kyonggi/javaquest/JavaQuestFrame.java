@@ -339,6 +339,14 @@ public final class JavaQuestFrame extends JFrame {
         }
     }
 
+    void showStoryPreview(String mode) {
+        StoryPage story = switch (mode) {
+            case "--journey" -> () -> EndingCutscene.journeyPreviewPage(this::dispose);
+            case "--ending-animation" -> () -> EndingCutscene.epiloguePage(this::dispose);
+            default -> () -> EndingCutscene.endingPage(this::dispose);
+        };
+        playStory(story, this::dispose);
+    }
     @FunctionalInterface
     private interface StoryPage {
         JPanel load() throws java.io.IOException;
@@ -349,6 +357,7 @@ public final class JavaQuestFrame extends JFrame {
             JPanel panel = story.load();
             setChromeVisible(false);
             displayPanel(panel, false);
+            if (!isVisible()) setVisible(true);
         } catch (java.io.IOException failure) {
             System.err.println("컷씬 불러오기 실패: " + failure.getMessage());
             fallback.run();

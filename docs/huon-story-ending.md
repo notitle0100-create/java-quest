@@ -35,7 +35,7 @@
 - journey.txt: 지구부터 태양 대결 직전까지 28줄. 한 줄에 월드 번호, 제목, 화자, 대사, 연출 큐.
 - ending.txt: 엔딩 8컷. 네 열 뒤에 연출 큐를 추가한다.
 - 두 파일은 src/main/resources/ending에 있고 UTF-8 탭 구분 형식이다.
-- 전체 시연: java -cp build kr.ac.kyonggi.javaquest.EndingCutscene --journey
+- 컷씬 미리보기 명령도 게임 메인 창을 사용한다. 전체 시연은 `java -cp build kr.ac.kyonggi.javaquest.EndingCutscene --journey`로 연다.
 - 엔딩만: java -cp build kr.ac.kyonggi.javaquest.EndingCutscene
 - 실행 클래스패스에 src/main/resources를 포함하거나 리소스를 빌드 폴더에 복사한다.
 - 맵에서 처음 미션에 들어갈 때 월드 도착 장면과 해당 게임의 도입 장면을 재생한다. 같은 로그인 세션에서 월드 도착과 각 미션 도입은 한 번씩 재생한다.
