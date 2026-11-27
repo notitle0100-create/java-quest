@@ -65,6 +65,8 @@ public final class JavaQuestFrame extends JFrame {
     private JLabel pointValue;
     private JLabel worldBreadcrumb;
     private int selectedWorld = 1;
+    private final boolean[] seenWorldIntros = new boolean[4];
+    private final java.util.Set<Mission> seenMissionIntros = new java.util.HashSet<>();
     private Nav selectedNav = Nav.MAP;
     private GamePanelBase activeGame;
     private Timer damageFlashTimer;
@@ -96,6 +98,8 @@ public final class JavaQuestFrame extends JFrame {
     /** 로그인 성공 → 해당 유저의 학습 서비스를 만들고 홈으로 진입한다. */
     void onLogin(User user) {
         service = LearningData.createService(user);
+        java.util.Arrays.fill(seenWorldIntros, false);
+        seenMissionIntros.clear();
         // 홈·맵의 월드 안내를 지금 배우는 월드에서 시작한다. 모두 클리어했으면 지구.
         int learningWorld = JourneyMapPanel.currentWorld(service);
         if (!demo.on && learningWorld > 0) selectedWorld = learningWorld;
@@ -314,7 +318,13 @@ public final class JavaQuestFrame extends JFrame {
     private void openStage(int worldNumber, int stageNumber) {
         selectWorld(worldNumber);
         Chapter world = service.chapters().get(worldNumber - 1);
-        showGame(world.missions().get(stageNumber - 1));
+        Mission mission = world.missions().get(stageNumber - 1);
+        if (seenMissionIntros.add(mission)) {
+            boolean showArrival = !seenWorldIntros[worldNumber - 1];
+            seenWorldIntros[worldNumber - 1] = true;
+            EndingCutscene.showStory(this, worldNumber, stageNumber, showArrival);
+        }
+        showGame(mission);
     }
 
     void showCollection() {

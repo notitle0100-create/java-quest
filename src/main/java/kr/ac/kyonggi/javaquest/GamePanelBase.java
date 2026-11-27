@@ -234,6 +234,15 @@ abstract class GamePanelBase extends JPanel {
         finished = true;
         stopGame();
         if (!frame.isDemoMode()) service.complete(mission, score, stars);
+        if (mission.type() == GameType.HAND_CODING) {
+            int world = mission.chapterNumber();
+            if (world == 4) {
+                EndingCutscene.show(frame);
+                EndingCutscene.playEndingAnimation(frame);
+            } else {
+                EndingCutscene.showStory(frame, world, 5);
+            }
+        }
         frame.showChapter(mission.chapterNumber());
     }
 
