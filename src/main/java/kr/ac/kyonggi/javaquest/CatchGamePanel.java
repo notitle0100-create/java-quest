@@ -149,7 +149,9 @@ final class CatchGamePanel extends GamePanelBase {
             if (targetIndex == answers.size()) {
                 over = true;
                 refreshHud();
-                completeWithChallenge(score + hearts * 100, challenge ? 2 : 1, challenge);
+                int finalScore = score + hearts * 100;
+                String summary = "%d점  ·  수집한 정답 %d/%d".formatted(finalScore, targetIndex, answers.size());
+                completeWithChallenge(finalScore, challenge ? 2 : 1, challenge, summary);
                 return;
             }
         } else {
@@ -170,6 +172,11 @@ final class CatchGamePanel extends GamePanelBase {
             return;
         }
         hearts--;
+        if (hearts == 0) {
+            over = true;
+            fail("수집한 정답 %d/%d".formatted(targetIndex, answers.size()), challenge);
+            return;
+        }
         mascot.showCry();
         damageFlash = true;
         arena.damageFlash = true;
@@ -184,14 +191,6 @@ final class CatchGamePanel extends GamePanelBase {
         });
         clearFlash.setRepeats(false);
         clearFlash.start();
-        if (hearts <= 0) {
-            over = true;
-            gameTimer.stop();
-            javax.swing.JOptionPane.showMessageDialog(frame,
-                    "하트를 모두 잃었어요. 미션 목록에서 다시 도전해 보세요!",
-                    "정답 담기", javax.swing.JOptionPane.INFORMATION_MESSAGE);
-            frame.showMap();
-        }
         refreshHud();
     }
 

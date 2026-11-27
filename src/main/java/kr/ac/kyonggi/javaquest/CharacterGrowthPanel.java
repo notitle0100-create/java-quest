@@ -324,7 +324,7 @@ final class CharacterGrowthPanel extends JPanel {
         };
     }
 
-    private static BufferedImage loadHumanForm() {
+    static BufferedImage loadHumanForm() {
         try (InputStream resource = CharacterGrowthPanel.class.getResourceAsStream("/ending/giryong-human.png")) {
             if (resource != null) return ImageIO.read(resource);
         } catch (IOException ignored) {

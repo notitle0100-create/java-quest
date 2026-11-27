@@ -428,10 +428,10 @@ final class MatchingGamePanel extends GamePanelBase {
             try {
                 GameResult result = games.endGame(gameId);
                 ended = true;
-                Timer celebration = new Timer(700,
-                        event -> completeWithChallenge(result.finalScore(), result.stars(), challenge));
-                celebration.setRepeats(false);
-                celebration.start();
+                String summary = "%d점  ·  찾은 짝 %d/%d"
+                        .formatted(result.finalScore(), result.correctCount(), result.totalQuestionCount());
+                if (result.cleared()) completeWithChallenge(result.finalScore(), result.stars(), challenge, summary);
+                else fail(summary, challenge);
                 return;
             } catch (IOException exception) {
                 int retry = JOptionPane.showConfirmDialog(frame,

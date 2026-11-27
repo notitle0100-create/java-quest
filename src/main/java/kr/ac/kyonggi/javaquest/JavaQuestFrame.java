@@ -329,16 +329,22 @@ public final class JavaQuestFrame extends JFrame {
         }
     }
 
-    void showBossClearStory(int world) {
-        leaveGame();
+    void showBossClearStory(int world, Runnable done) {
+        activeGame = null;
         if (world == 4) {
-            Runnable epilogue = () -> playStory(() -> EndingCutscene.epiloguePage(this::showMap), this::showMap);
+            Runnable epilogue = () -> playStory(() -> EndingCutscene.epiloguePage(done), done);
             playStory(() -> EndingCutscene.endingPage(epilogue), epilogue);
         } else {
-            playStory(() -> EndingCutscene.missionPage(world, 5, false, this::showMap), this::showMap);
+            playStory(() -> EndingCutscene.missionPage(world, 5, false, done), done);
         }
     }
 
+    void showMissionResult(Mission mission, boolean won, String detail,
+                           String primaryLabel, Runnable primary, Runnable back) {
+        activeGame = null; // 결과를 확정한 게임은 이미 자신의 타이머와 세션을 정리했다.
+        setChromeVisible(false);
+        displayPanel(new MissionResultPanel(mission, won, detail, primaryLabel, primary, back), false);
+    }
     void showStoryPreview(String mode) {
         StoryPage story = switch (mode) {
             case "--journey" -> () -> EndingCutscene.journeyPreviewPage(this::dispose);

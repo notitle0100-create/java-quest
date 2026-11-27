@@ -18,7 +18,6 @@ import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
-import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
@@ -214,64 +213,51 @@ abstract class GamePanelBase extends JPanel {
     }
 
     protected void complete(int score, int stars) {
-        if (finished) {
+        complete(score, stars, score + "점");
+    }
+
+    protected void complete(int score, int stars, String detail) {
+        if (!finish()) return;
+        saveClear(score, stars);
+        frame.showMissionResult(mission, true, detail, "월드맵으로", frame::showMap, null);
+    }
+
+    protected void completeBossBattle(boolean won) {
+        if (!won) {
+            fail("태닝 기룡이와 다시 겨뤄 보세요.", false);
             return;
         }
+        if (!finish()) return;
+        saveClear(1000, 3);
+        frame.showBossClearStory(mission.chapterNumber(),
+                () -> frame.showMissionResult(mission, true, "태닝 기룡이와의 대결에서 이겼어요.",
+                        "월드맵으로", frame::showMap, null));
+    }
+
+    protected void fail(String detail, boolean challenge) {
+        if (!finish()) return;
+        frame.showMissionResult(mission, false, detail, "다시 도전",
+                () -> frame.showGame(mission, challenge), frame::showMap);
+    }
+
+    protected void completeWithChallenge(int score, int stars, boolean wasChallenge, String detail) {
+        if (!finish()) return;
+        saveClear(score, stars);
+        frame.showMissionResult(mission, true, detail,
+                wasChallenge ? "도전 다시 하기" : "도전 단계 시작",
+                () -> frame.showGame(mission, true), frame::showMap);
+    }
+
+    private boolean finish() {
+        if (finished) return false;
         finished = true;
         stopGame();
+        return true;
+    }
+
+    private void saveClear(int score, int stars) {
         if (!frame.isDemoMode()) service.complete(mission, score, stars);
-        JOptionPane.showMessageDialog(frame,
-                "미션 완료!\n점수 " + score + "점을 얻었어요.",
-                "기룡이의 축하", JOptionPane.INFORMATION_MESSAGE);
-        frame.showChapter(mission.chapterNumber());
     }
-
-    /** 점수 팝업 없이 완료 처리(진행도만 저장). 보스전처럼 자체 승패 화면을 쓰는 게임용. */
-    protected void completeSilently(int score, int stars) {
-        if (finished) {
-            return;
-        }
-        finished = true;
-        stopGame();
-        if (!frame.isDemoMode()) service.complete(mission, score, stars);
-        if (mission.type() == GameType.HAND_CODING) {
-            frame.showBossClearStory(mission.chapterNumber());
-        } else {
-            frame.showChapter(mission.chapterNumber());
-        }
-    }
-
-    /** 진행도 기록 없이(= 해금/별 없이) 챕터 화면으로만 복귀. 보스전 패배처럼 "클리어 아님"에 쓴다. */
-    protected void exitWithoutRecording() {
-        if (finished) {
-            return;
-        }
-        finished = true;
-        stopGame();
-        frame.showChapter(mission.chapterNumber());
-    }
-
-    protected void completeWithChallenge(int score, int stars, boolean wasChallenge) {
-        if (finished) {
-            return;
-        }
-        finished = true;
-        stopGame();
-        if (!frame.isDemoMode()) service.complete(mission, score, stars);
-        String[] options = wasChallenge
-                ? new String[]{"홈으로 가기", "도전 다시 하기"}
-                : new String[]{"홈으로 가기", "도전 단계 도전하기"};
-        int choice = JOptionPane.showOptionDialog(frame,
-                "미션 완료!\n점수 " + score + "점을 얻었어요.",
-                "기룡이의 축하", JOptionPane.DEFAULT_OPTION, JOptionPane.INFORMATION_MESSAGE,
-                null, options, options[0]);
-        if (choice == 1) {
-            frame.showGame(mission, true);
-        } else {
-            frame.showMap();
-        }
-    }
-
     /** Timer-based games override this to release their timers on navigation. */
     void stopGame() {
     }

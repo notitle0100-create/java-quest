@@ -365,13 +365,10 @@ final class ErrorGamePanel extends GamePanelBase {
         closed = true;
         try {
             GameResult result = game.endGame(gameId);
-            if (result.cleared()) {
-                complete(result.finalScore(), result.stars());
-            } else {
-                showResult("미클리어", skin.danger(),
-                        "%d점 · 정답 %d / %d\n월드맵에서 다시 도전하세요."
-                                .formatted(result.finalScore(), result.correctCount(), result.totalQuestionCount()));
-            }
+            String summary = "%d점  ·  정답 %d/%d"
+                    .formatted(result.finalScore(), result.correctCount(), result.totalQuestionCount());
+            if (result.cleared()) complete(result.finalScore(), result.stars(), summary);
+            else fail(summary, false);
         } catch (IOException failure) {
             feedback.setText("결과를 처리하지 못했습니다.");
         }

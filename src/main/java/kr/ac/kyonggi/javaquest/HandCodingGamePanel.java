@@ -640,16 +640,7 @@ final class HandCodingGamePanel extends GamePanelBase {
         }
     }
 
-    /** 대결 종료: 내 HP가 태닝보다 높으면(또는 같으면) 승리. 승패 메시지만 띄우고 점수 팝업은 생략. */
     private void finishBattle(boolean win) {
-        JOptionPane.showMessageDialog(this,
-                win ? "🎉 승리! 태닝기룡이를 물리쳤어요!" : "😢 패배… 태닝기룡이에게 졌어요.",
-                win ? "승리" : "패배", JOptionPane.INFORMATION_MESSAGE);
-        // 승리만 클리어로 기록(별 3). 패배는 기록하지 않아 해당 스테이지가 열리지 않는다.
-        if (win) {
-            completeSilently(1000, 3);
-        } else {
-            exitWithoutRecording();
-        }
+        completeBossBattle(win);
     }
 }
