@@ -289,7 +289,12 @@ public final class JavaQuestFrame extends JFrame {
     void showTravel() {
         leaveGame();
         setChromeVisible(false);
-        displayPanel(new TravelPanel(this::showMap), false);
+        try {
+            displayPanel(new TravelPanel(this::showMap), false);
+        } catch (java.io.IOException failure) {
+            System.err.println("출발 연출 불러오기 실패: " + failure.getMessage());
+            showMap();
+        }
     }
 
     void showMap() {

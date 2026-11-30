@@ -6,8 +6,8 @@ import javax.imageio.ImageIO;
 
 import java.awt.*;
 import java.awt.image.BufferedImage;
-import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
 
 final class TravelPanel extends JPanel {
 
@@ -20,13 +20,11 @@ final class TravelPanel extends JPanel {
     private long startTime;
 
     private static final int DURATION = 3800;
-    private static final String RESOURCE_PATH =
-        "src/main/resources/kr/ac/kyonggi/javaquest/";
 
     private double progress = 0;
     private boolean completed = false;
 
-    TravelPanel(Runnable onComplete) {
+    TravelPanel(Runnable onComplete) throws IOException {
         this.onComplete = onComplete;
 
         setLayout(new BorderLayout());
@@ -43,39 +41,14 @@ final class TravelPanel extends JPanel {
         timer.start();
     }
 
-    // 이미지 로딩
-    private BufferedImage loadImage(String fileName) {
-
-        File file = new File(RESOURCE_PATH, fileName);
-
-        try {
-            if (!file.exists()) {
-                throw new IllegalStateException(
-                    "이미지를 찾을 수 없습니다: "
-                    + file.getAbsolutePath()
-                );
-            }
-
-            BufferedImage image = ImageIO.read(file);
-
-            if (image == null) {
-                throw new IllegalStateException(
-                    "이미지 형식을 확인할 수 없습니다: "
-                    + file.getAbsolutePath()
-                );
-            }
-
+    private static BufferedImage loadImage(String fileName) throws IOException {
+        try (InputStream resource = TravelPanel.class.getResourceAsStream(fileName)) {
+            if (resource == null) throw new IOException("이미지를 찾을 수 없습니다: " + fileName);
+            BufferedImage image = ImageIO.read(resource);
+            if (image == null) throw new IOException("이미지 형식을 확인할 수 없습니다: " + fileName);
             return image;
-
-        } catch (IOException ex) {
-            throw new IllegalStateException(
-                "이미지를 불러올 수 없습니다: "
-                + file.getAbsolutePath(),
-                ex
-            );
         }
     }
-
     // 애니메이션 진행
     private void updateAnimation() {
 
